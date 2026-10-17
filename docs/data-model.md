@@ -1,0 +1,105 @@
+# Mô hình dữ liệu đề xuất
+
+Ngày cập nhật: 2026-10-14. Đây là mô hình tổng thể cho yêu cầu trong brief.md. Schema bước đầu tại supabase/migrations/202610130001_initial.sql đã được kiểm thử PostgreSQL cục bộ và kiểm tra tồn tại trên Supabase hosted. Legacy initial/allow_google_accounts chưa baseline; migration food_images đã có history khớp file. Không chạy lại initial SQL. Các thực thể Serving, EstimationDraft và Photo bên dưới vẫn là thiết kế tương lai.
+
+Schema có public.profiles, public.foods, public.diary_entries, public.nutrition_targets và bảng app_private.members cũ. Quyết định mới: bỏ duyệt membership; migration allow_google_accounts kiểm tra Google identity và auth.uid() = user_id trên mọi bảng public. Bảng members giữ lại, không còn quyết định quyền. Diary snapshot được trigger tạo từ món của chính chủ sở hữu, giữ bất biến khi sửa lượng/ngày. Sửa đồng thời dùng version do database tăng và điều kiện version trong repository. Đã xác nhận thêm món/dòng nhật ký trên hosted, chưa kiểm chứng đầy đủ CRUD/hai thiết bị. Xem docs/architecture.md.
+
+## Các thực thể
+
+Ảnh đại diện thư viện hiện triển khai bằng foods.photo_path nullable và bucket private food-images; không tạo bảng Photo riêng. Path gắn với user_id/food_id, server kiểm tra ownership và object tồn tại. Không lưu path/data URL ảnh vào snapshot nhật ký. Bảng Photo tổng quát, photo_id và ảnh dòng nhật ký bên dưới vẫn là thiết kế tương lai. Xem [ảnh thư viện](food-images.md).
+
+Bộ tính TDEE hiện chỉ giữ thông tin cơ thể trong form. Sau xác nhận, lưu DailyTarget/NutritionTarget hiện có (kcal explicit, macro và ngày hiệu lực); không tạo Profile cơ thể hay gửi AI. Phương pháp/đầu vào tính không được lưu trong schema bước đầu; các cột provenance bên dưới vẫn là thiết kế tương lai.
+
+| Thực thể | Nội dung chính |
+| --- | --- |
+| Profile | user_id từ Google Auth, timezone; mặc định đề xuất Asia/Ho_Chi_Minh |
+| Food | id, user_id, name, basis_quantity, basis_unit, kcal, protein_g, carbs_g, fat_g, preparation, source_kind, sources, assumptions, photo_id, archived_at, version |
+| Serving | food_id, user_id, label, equivalent_quantity, equivalent_unit; ví dụ một ly = 250 ml |
+| EstimationDraft | id, user_id, thông tin món đã nhập, nguyên liệu, cách nấu, giả định, kết quả hiện tại, revision, trạng thái và thời điểm xác nhận |
+| DiaryEntry | id, user_id, diary_date, food_id tùy chọn, quantity, unit, snapshot dinh dưỡng/tên/cơ sở/quy đổi/nguồn, photo_id, version, created_at, updated_at |
+| NutritionTarget | id, user_id, effective_from, kcal_target, protein_g, carbs_g, fat_g, kcal_mode, derived_kcal, method, method_version, inputs khi cần |
+| Photo | id, user_id, storage_path riêng tư, MIME, kích thước, liên kết món hoặc dòng nhật ký |
+
+## Cơ sở và đơn vị
+
+- Food.basis_quantity > 0; basis_unit là g hoặc ml. Khẩu phần chưa biết g/ml có thể dùng basis_unit = serving, nhưng phải ghi rõ định nghĩa; không tự quy đổi vật lý.
+- Ví dụ trên 100 g: basis_quantity=100, basis_unit=g. Macro là lượng dinh dưỡng cho chính 100 g đó.
+- Cùng món có thể có khẩu phần quy đổi: một hộp = 180 g. Quy đổi riêng theo món, không dùng chung cho mọi hộp/tô/ly.
+- Nếu chỉ biết macro cho một tô, cho nhập 0.5 hoặc 1.5 tô; không cho hiển thị giá trị trên 100 g khi chưa biết khối lượng.
+- Khối lượng sống và chín là hai cơ sở khác nhau; lưu preparation/ghi chú để tránh dùng sai.
+- Một loại chất lỏng không mặc định có 1 ml = 1 g. Chỉ đổi khi có hệ số mật độ riêng và cơ sở phù hợp.
+
+## Tính dòng nhật ký
+
+Sau khi đổi đơn vị hợp lệ về cơ sở món:
+
+```text
+factor = consumed_quantity / basis_quantity
+entry_kcal = food_kcal * factor
+entry_protein_g = food_protein_g * factor
+entry_carbs_g = food_carbs_g * factor
+entry_fat_g = food_fat_g * factor
+```
+
+Lưu snapshot đủ để tái tính dòng khi sửa lượng, không phụ thuộc vào phiên bản Food mới nhất. Không scale tiếp từ số đã làm tròn của lần sửa trước.
+
+Tổng ngày = tổng các dòng của user_id và diary_date. Chỉ làm tròn ở UI; đề xuất kcal nguyên và macro một chữ số thập phân. Không tự làm tròn từng dòng trước khi cộng.
+
+### Món có nhiều thành phần đã lưu
+
+- Ví dụ 100 g mì trứng sống + 70 g ham: scale mỗi Food bằng cơ sở tương ứng rồi cộng kcal/P/C/F. Nếu cả hai có cơ sở 100 g thì tổng = dinh dưỡng mì + 0.7 × dinh dưỡng ham.
+- 100 g mì tươi/sống không đồng nghĩa 100 g mì khô; dùng mô tả bản ghi, không chỉ dựa từ “sống”. Nếu basis/preparation không khớp, hỏi lại cơ sở trước khi tính.
+- Dầu/sốt bổ sung được ghi riêng, tránh cộng thêm nếu đã nằm trong số liệu món lưu.
+- MVP có thể dùng hai DiaryEntry, không cần schema công thức mới. Nếu bổ sung tổ hợp sau, lưu component snapshot và tránh cộng cả dòng tổng lẫn thành phần vào tổng ngày.
+
+## Calories và macro
+
+```text
+derived_kcal = 4 * protein_g + 4 * carbs_g + 9 * fat_g
+delta_kcal = entered_kcal - derived_kcal
+```
+
+- Mục tiêu có kcal_mode = derived hoặc explicit. Derived được tính tự động; explicit giữ kcal người dùng nhập và hiện chênh lệch.
+- Hiển thị số chênh lệch khi khác nhau ở độ chính xác đang hiển thị; ngưỡng cảnh báo nổi bật có thể điều chỉnh sau. Chênh lệch không tự chặn lưu.
+- Với món ăn, giữ kcal nhập/nguồn; không bắt bằng 4/4/9. Nhãn thực phẩm có thể có làm tròn và yếu tố năng lượng khác.
+- Các giá trị số phải hữu hạn, không âm; lượng ăn phải dương. Cho macro bằng 0 khi người dùng/nguồn xác định thật sự bằng 0.
+- Null = chưa biết. Không cộng tổng thiếu như thể hoàn chỉnh; để draft hoặc báo thiếu cho người dùng.
+
+## Ngày và lịch sử
+
+- diary_date lưu ngày lịch dạng YYYY-MM-DD; timestamp lưu riêng. Không suy lại ngày lịch từ UTC mỗi lần render.
+- Đổi timezone không tự dời các dòng đã gắn ngày. Khi ghi mới dùng timezone hiện tại.
+- Thay mục tiêu tạo phiên bản có effective_from. Mục tiêu của một ngày là phiên bản gần nhất có effective_from <= ngày đó.
+- Mặc định áp dụng mục tiêu mới từ hôm nay, không hồi tố. Sửa ngày hiệu lực phải là hành động rõ ràng.
+- Food sửa hoặc archive không cascade xóa DiaryEntry; snapshot giữ nhật ký đọc được.
+
+## Bản nháp ước tính
+
+```text
+collecting -> estimating -> review -> confirmed
+review -> collecting/estimating/review (bổ sung hoặc sửa)
+collecting/estimating/review -> cancelled
+```
+
+- Lỗi provider trả về trạng thái có thể thử lại và giữ input/revision trước đó, không tự confirmed.
+- Chỉ confirmed tạo Food; xử lý xác nhận idempotent để bấm hai lần/retry không tạo hai món.
+- Response cũ không được ghi đè revision mới. Hiện rõ khi kết quả đang tính dựa trên nội dung trước lần chỉnh gần nhất.
+- Sau khi thay input, kết quả cũ phải được đánh dấu chưa cập nhật; không cho lưu nhầm như bản cuối.
+- Có thể lưu draft riêng để tránh mất khi lỗi; chính sách giữ hội thoại lâu dài chưa chốt, không mặc định lưu mọi nội dung vô hạn.
+
+## Đồng bộ và quyền
+
+- Server là nguồn dữ liệu chính ở bản online; tải lại/refetch là mức đồng bộ tối thiểu, realtime chưa bắt buộc.
+- Dùng version/updated_at cho kiểm tra xung đột khi hai thiết bị cùng sửa. Không âm thầm ghi đè bản mới hơn.
+- Mọi query/mutation phải được kiểm tra quyền sở hữu; foreign key không được nối món/ảnh của tài khoản khác.
+- Cache bản nháp và món riêng phải tách theo người dùng và xóa khỏi phiên thiết bị khi đăng xuất.
+- Ảnh dùng storage riêng tư, URL có thời hạn hoặc cơ chế tương đương; không public bucket chứa nhật ký.
+
+## Ví dụ kiểm chứng tối thiểu
+
+- Món trên 100 g, ăn 150 g → nhân tất cả dinh dưỡng với 1.5.
+- Nước trên 100 ml, uống 250 ml → nhân 2.5, không suy ra gram.
+- Một khẩu phần = 180 g, ăn 0.5 khẩu phần → 90 g; thiếu quy đổi thì không cho chọn g.
+- Sửa Food từ 200 thành 220 kcal/100 g không thay dòng cũ 150 g = 300 kcal; dòng mới dùng 330 kcal.
+- Đổi diary_date chuyển dòng và cập nhật tổng cả ngày cũ lẫn ngày mới.
+- P=100, C=200, F=60 → 1740 kcal; explicit=1800 giữ 1800 và hiện +60 kcal.

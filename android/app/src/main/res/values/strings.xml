@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DietDiary</string>
+    <string name="title_activity_main">DietDiary</string>
+    <string name="package_name">com.dietdiary.app</string>
+    <string name="custom_url_scheme">com.dietdiary.app</string>
+</resources>

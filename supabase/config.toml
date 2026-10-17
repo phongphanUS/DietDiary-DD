@@ -1,0 +1,4 @@
+project_id = "dietdiary"
+
+[functions.food-draft]
+verify_jwt = true

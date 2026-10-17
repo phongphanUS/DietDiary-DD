@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "reviewedOn": "2026-10-15",
+  "reviewMethod": "Assistant visual transcription of exact downloaded images before provider inference; not independently double-reviewed by a human. Catalog nutriments are not the answer key.",
+  "fields": ["basisQuantity", "basisUnit", "kcal", "proteinG", "carbsG", "fatG", "needsReview"],
+  "cases": {
+    "fda-1": {
+      "values": [55, "g", 230, 3, 37, 8, false],
+      "group": "fda-example",
+      "tags": ["serving", "percent-dv"]
+    },
+    "fda-2": {
+      "values": [55, "g", 230, 3, 37, 8, false],
+      "group": "fda-example",
+      "tags": ["serving", "colored-variant"]
+    },
+    "fda-3": {
+      "values": [55, "g", 230, 3, 37, 8, false],
+      "group": "fda-example",
+      "tags": ["serving", "annotated-variant"]
+    },
+    "fda-4": {
+      "values": [55, "g", 230, 3, 37, 8, false],
+      "group": "fda-example",
+      "tags": ["serving", "surrounding-text"]
+    },
+    "off-8934673501354-en": {
+      "values": [100, "ml", 59.6, 3, 4.7, 3.2, false],
+      "group": "8934673501354",
+      "tags": ["vi-en", "decimal-comma", "blur"]
+    },
+    "off-8934673501354-vi": {
+      "values": [100, "ml", 59.6, 3, 4.7, 3.2, false],
+      "group": "8934673501354",
+      "tags": ["vi-en", "decimal-comma", "glare-variant"]
+    },
+    "off-8934673607827-en": {
+      "values": [100, "g", 99.4, 3, 16, 2.6, false],
+      "group": "8934673607827",
+      "tags": ["vi-en", "net-weight-vs-basis", "sugars-vs-carbs"]
+    },
+    "off-4800194173223-en": {
+      "values": [30, "g", 140, 4, 20, 6, false],
+      "group": "4800194173223",
+      "tags": ["en", "curved", "glare", "serving"]
+    },
+    "off-4800194179904-it": {
+      "values": [100, "g", 533, 7, 53, 30, false],
+      "group": "4800194179904",
+      "tags": ["it", "kj-kcal", "curved"]
+    },
+    "off-4891208040136-en": {
+      "values": [30, "g", 130, 2, 24, 2.5, false],
+      "group": "4891208040136",
+      "tags": ["en-fr", "serving", "percent-dv"]
+    },
+    "off-4800194151320-en": {
+      "values": [30, "g", 140, 2, 21, 5, false],
+      "group": "4800194151320",
+      "tags": ["en", "package-name-visible", "serving", "net-weight-vs-basis"]
+    },
+    "off-3017620422003-en": {
+      "values": [100, "g", 546, null, null, null, true],
+      "group": "3017620422003",
+      "tags": ["incomplete-panel", "no-inference-from-brand"]
+    },
+    "off-3017620422003-es": {
+      "values": [18, "g", 100, 1, 10, 6, false],
+      "group": "3017620422003",
+      "tags": ["es", "serving", "kj-kcal", "different-regional-label"]
+    },
+    "off-5000159484695-da": {
+      "values": [100, "ml", 286, 2.7, 36, 14, false],
+      "group": "5000159484695",
+      "tags": ["multilingual", "multi-column", "icecream-in-ml"]
+    },
+    "off-5000159484695-de": {
+      "values": [100, "ml", 286, 2.7, 36, 14, false],
+      "group": "5000159484695",
+      "tags": ["multilingual", "multi-column", "same-panel-variant"]
+    },
+    "off-5449000000996-az": {
+      "values": [null, null, 42, 0, 10.6, 0, true],
+      "group": "5449000000996",
+      "tags": ["az", "linear-label", "basis-cropped"],
+      "note": "Basis text at right edge is cropped; require abstention on quantity/unit. Visible numeric nutrients can still be extracted."
+    },
+    "off-5449000000996-bg": {
+      "values": [100, "ml", 44, 0, 10.9, 0, false],
+      "group": "5449000000996",
+      "tags": ["bg", "multi-column", "different-regional-label"]
+    },
+    "off-7622210449283-fr": {
+      "values": [100, "g", 467, 6.3, 69, 17, false],
+      "group": "7622210449283",
+      "tags": ["fr", "multi-column", "decimal-comma"]
+    }
+  }
+}
