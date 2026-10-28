@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { isNativeApp, openNativeGoogleLogin } from '../../platform/native.ts'
+import { isDesktopApp, openDesktopGoogleLogin } from '../../platform/desktop.ts'
 
 let client: SupabaseClient | undefined
 
@@ -12,7 +13,11 @@ export function getSupabase(): SupabaseClient {
     throw new Error('Dùng URL HTTPS và Publishable key của project Supabase.')
   }
   client ??= createClient(url, key, {
-    auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: !isNativeApp() },
+    auth: {
+      flowType: 'pkce',
+      persistSession: true,
+      detectSessionInUrl: !isNativeApp() && !isDesktopApp(),
+    },
     global: {
       fetch: (input, init) =>
         fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20000) }),
@@ -22,6 +27,7 @@ export function getSupabase(): SupabaseClient {
 }
 
 export async function signInWithGoogle() {
+  if (isDesktopApp()) return openDesktopGoogleLogin(getSupabase())
   if (isNativeApp()) return openNativeGoogleLogin(getSupabase())
   const { error } = await getSupabase().auth.signInWithOAuth({
     provider: 'google',

@@ -7,6 +7,7 @@ import { createOnlineStore } from './data/supabase/online-store.ts'
 import { createPhotoStorage, type PhotoStorage } from './data/supabase/photos.ts'
 import { createFoodDraftApi } from './data/supabase/food-draft.ts'
 import { initializeNativeAuth } from './platform/native.ts'
+import { initializeDesktopAuth } from './platform/desktop.ts'
 import { NATIVE_AUTH_EVENT, type NativeAuthResult } from './domain/native-auth.ts'
 const App = lazy(() => import('./App.tsx'))
 
@@ -185,9 +186,9 @@ function AuthGate({ client }: { client: SupabaseClient }) {
       setError(result.message ?? '')
     }
     window.addEventListener(NATIVE_AUTH_EVENT, nativeResult)
-    void initializeNativeAuth(client).catch(() => {
+    void Promise.all([initializeNativeAuth(client), initializeDesktopAuth(client)]).catch(() => {
       setBusy(false)
-      setError('Chưa khởi tạo được đăng nhập Android. Đóng và mở lại app.')
+      setError('Chưa khởi tạo được đăng nhập. Đóng và mở lại app.')
     })
     return () => {
       data.subscription.unsubscribe()

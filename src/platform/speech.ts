@@ -6,6 +6,7 @@ import { newId } from '../domain/id.ts'
 import { speechErrors } from '../domain/speech-input.ts'
 import { inspectSystemSpeech, type SpeechAvailability } from '../domain/speech-availability.ts'
 import { startLanguageSetup, type NativeLanguageApi } from './speech-language.ts'
+import { isDesktopApp } from './desktop.ts'
 
 interface NativeSpeech extends NativeSpeechApi, NativeLanguageApi {
   available(): Promise<unknown>
@@ -28,6 +29,7 @@ function webRecognition(): RecognitionConstructor | undefined {
   return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
 }
 export async function speechAvailable(): Promise<SpeechAvailability> {
+  if (isDesktopApp()) return { available: false, reason: 'desktop' }
   if (nativeVoice) return inspectSystemSpeech(() => nativeSpeech.available())
   if (!nativeVoice && typeof window !== 'undefined' && !window.isSecureContext)
     return { available: false, reason: 'insecure' }
@@ -38,6 +40,10 @@ export async function openSpeechSettings(): Promise<void> {
   await nativeSpeech.openSettings()
 }
 export function startSpeech(events: SpeechEvents, serviceId?: string): SpeechCapture {
+  if (isDesktopApp()) {
+    events.fail('unsupported')
+    return { stop() {}, cancel() {} }
+  }
   if (!nativeVoice) {
     const Recognition = webRecognition()
     if (Recognition) return startWebSpeech(Recognition, events)

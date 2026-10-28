@@ -1,0 +1,45 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$projectRoot = Split-Path $PSScriptRoot -Parent
+$bitmap = [System.Drawing.Bitmap]::new(256, 256)
+$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+$graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$graphics.ScaleTransform(4, 4)
+$blue = [System.Drawing.SolidBrush]::new([System.Drawing.ColorTranslator]::FromHtml('#8ab4f8'))
+$dark = [System.Drawing.SolidBrush]::new([System.Drawing.ColorTranslator]::FromHtml('#101010'))
+$border = [System.Drawing.Pen]::new($dark, 6)
+$background = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$background.AddArc(0, 0, 36, 36, 180, 90)
+$background.AddArc(28, 0, 36, 36, 270, 90)
+$background.AddArc(28, 28, 36, 36, 0, 90)
+$background.AddArc(0, 28, 36, 36, 90, 90)
+$background.CloseFigure()
+$graphics.FillPath($blue, $background)
+$letter = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$letter.AddLine(18, 21, 30, 21)
+$letter.AddBezier(30, 21, 42, 21, 48, 28, 48, 37)
+$letter.AddBezier(48, 37, 48, 46, 42, 53, 30, 53)
+$letter.AddLine(30, 53, 18, 53)
+$letter.CloseFigure()
+$graphics.DrawPath($border, $letter)
+$leaf = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$leaf.AddBezier(32, 28, 32, 18, 38, 12, 48, 11)
+$leaf.AddBezier(48, 11, 47, 21, 41, 27, 32, 28)
+$leaf.CloseFigure()
+$graphics.FillPath($dark, $leaf)
+$png = [System.IO.MemoryStream]::new()
+$bitmap.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+$payload = $png.ToArray()
+$output = [System.IO.File]::Create((Join-Path $projectRoot 'desktop/icon.ico'))
+$writer = [System.IO.BinaryWriter]::new($output)
+try {
+    $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]1)
+    $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([byte]0)
+    $writer.Write([uint16]1); $writer.Write([uint16]32)
+    $writer.Write([uint32]$payload.Length); $writer.Write([uint32]22)
+    $writer.Write($payload)
+} finally {
+    $writer.Dispose(); $output.Dispose(); $png.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+    $blue.Dispose(); $dark.Dispose(); $border.Dispose(); $background.Dispose(); $letter.Dispose(); $leaf.Dispose()
+}
+Write-Output 'Created desktop/icon.ico from the existing favicon artwork.'

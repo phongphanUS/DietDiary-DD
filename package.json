@@ -1,7 +1,7 @@
 {
   "name": "dietdiary",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -14,7 +14,12 @@
     "test": "node scripts/run-tests.mjs",
     "test:core": "node --experimental-strip-types --test tests/*.test.ts",
     "test:ai-audit": "node --experimental-strip-types tests/ai-edge-cases.audit.ts",
-    "format": "prettier --write src tests scripts supabase/functions ai-debug-server.ts vite.config.ts eslint.config.js tsconfig.json package.json index.html"
+    "format": "prettier --write src tests scripts supabase/functions ai-debug-server.ts vite.config.ts eslint.config.js tsconfig.json package.json index.html",
+    "windows:prepare": "npm run build && node scripts/prepare-windows.mjs",
+    "windows:exe": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "windows:run": "node scripts/run-windows.mjs",
+    "test:windows": "node --experimental-strip-types --test tests/desktop-*.test.ts tests/native-auth.test.ts",
+    "test:windows:smoke": "node scripts/run-windows.mjs --smoke"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",
@@ -33,6 +38,8 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "electron": "45.0.0",
+    "electron-builder": "26.18.0",
     "eslint": "10.12.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.7",

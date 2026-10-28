@@ -1,7 +1,7 @@
 export type SpeechService = { id: string; label: string }
 export type SpeechAvailability = {
   available: boolean
-  reason?: 'unavailable' | 'bridge' | 'insecure'
+  reason?: 'unavailable' | 'bridge' | 'insecure' | 'desktop'
   provider?: string
   microphone?: 'granted' | 'denied' | 'prompt'
   services?: SpeechService[]
@@ -63,6 +63,8 @@ export async function inspectSystemSpeech(
 }
 
 export function speechAvailabilityMessage(value: SpeechAvailability, android: boolean): string {
+  if (value.reason === 'desktop')
+    return 'Nhận giọng nói chưa hỗ trợ trong bản Windows này. Bạn có thể nhập bằng bàn phím.'
   if (value.reason === 'bridge')
     return 'Chưa kết nối được micro với phần Android của APK. Đóng/mở lại app hoặc cài APK mới rồi kiểm tra lại.'
   if (value.reason === 'insecure')

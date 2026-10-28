@@ -16,7 +16,19 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.js', '*.ts', 'scripts/**/*.mjs', 'tests/**/*.ts'],
+    files: [
+      '*.js',
+      '*.cjs',
+      '*.ts',
+      'desktop/**/*.cjs',
+      'scripts/**/*.mjs',
+      'scripts/**/*.cjs',
+      'tests/**/*.ts',
+    ],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['desktop/**/*.cjs', '*.cjs', 'scripts/**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 )
