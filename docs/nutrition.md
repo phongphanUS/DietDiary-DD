@@ -54,6 +54,8 @@ tests/tdee.test.ts và tests/macros.test.ts kiểm tra công thức, số lẻ, 
 
 ## 4. Giải pháp miễn phí và giới hạn thực tế
 
+Ngoại lệ đã chốt 2026-10-27: OCR nhãn dùng GPT-5.6 Luna trả phí theo yêu cầu riêng, 20 lượt/ngày và600/tháng toàn app; không thay chính sách miễn phí của nhập câu Gemini. Giữ kcal in trên nhãn; chỉ kJ thì đổi bằng kJ/4.184, thiếu kcal/kJ giữ trống, không suy ra bằng4/4/9. Xem [triển khai nhãn](nutrition-label-implementation.md).
+
 - USDA FoodData Central có API tìm món/chi tiết dinh dưỡng; cần API key và có rate limit. Dùng làm ứng viên cho nguyên liệu, không cam kết bao phủ món Việt.
 - Gemini Developer API có free tier cho một số model và hạn mức. Khả năng tài khoản/khu vực, model, quota và công cụ search cần kiểm tra lúc triển khai, không khóa model theo trí nhớ.
 - Tra dữ liệu có nguồn và AI ước tính là hai khả năng khác nhau. Provider không có web search thì không được hiện “đã tìm trên mạng”.

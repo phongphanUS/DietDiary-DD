@@ -1,15 +1,19 @@
 # Kiến trúc DietDiary
 
-Ngày cập nhật: 2026-10-15.
+Ngày cập nhật: 2026-10-27.
 
 ## Quyết định đã chốt
+
+- OCR nhãn: Edge Function nutrition-label → GPT-5.6 Luna original/medium, tách khỏi food-draft/Gemini. Ledger PostgreSQL private + RPC backend-only, 20 lượt/ngày và 600/tháng toàn app, giờ Việt Nam. Ảnh tạm, draft sửa/xác nhận FoodEditor. Đã deploy v1/migration; đã có3 lượt hosted success sau cấu hình Secret; chưa đối chiếu số liệu/UI/lưu Food thật. Xem [triển khai OCR](nutrition-label-implementation.md).
+
+- Windows cá nhân đã chốt 2026-10-26: Electron 45.0.0, NSIS x64, React build đóng gói sẵn; dùng cùng backend/Google PKCE callback Android. Main/preload tách khỏi renderer sandbox, origin nội bộ https://localhost không mở cổng. Micro Windows chưa hỗ trợ, không tự thêm provider. Xem [Windows cá nhân](windows-personal.md).
 
 - Frontend React + TypeScript + Vite.
 - Giọng nói đã chốt 2026-10-15 và đổi sau lỗi 0.1.1 trên iQOO Neo 10: plugin Capacitor nội bộ dùng Android SpeechRecognizer trong app, xin quyền RECORD_AUDIO khi bấm; Web Speech khi hỗ trợ. Chuyển tiếng Việt thành chữ để sửa rồi gửi Gemini hiện có. Session ID/listener, Dừng/Hủy và cleanup theo vòng đời; không endpoint/schema/provider trả phí mới hoặc lưu audio. Dịch vụ hệ thống/trình duyệt có thể xử lý âm thanh trên máy chủ. Xem [nhập giọng nói](voice-input.md).
 - Android cá nhân đã chốt 2026-10-15: Capacitor đóng gói dist vào APK, giữ backend/data model; không viết lại React Native hoặc publish. Google login dùng Browser + PKCE/deep link com.dietdiary.app://auth/callback; origin https://localhost. Xem [Android cá nhân](android-personal.md). Các lỗi AI audit được giữ theo chỉ dẫn mới.
 - Backend Supabase Free: PostgreSQL, Auth với Google và Data API có sẵn. Chưa cần dựng API server riêng.
 - Gemini Free qua Supabase food-draft: mọi câu tự nhiên qua analyze, chọn nguồn qua resolve không gọi AI. Đã nối draft chung/gợi ý/commit món thư viện; món mới độc lập vẫn chờ schema. Đã nhận draft thật ở phiên bản trước, chưa xác nhận chất lượng và UI commit phiên bản mới. Xem [luồng đã nối](natural-language-implementation.md).
-- Mọi tài khoản Google được dùng app sau đăng nhập, không cần duyệt từng UUID. Một database, dữ liệu riêng theo user_id. Chưa bật billing; riêng quét nhãn dinh dưỡng được cân nhắc chi phí khoảng 10.000 VND/1.000 sản phẩm theo yêu cầu ngày 2026-10-15, provider/cơ chế giới hạn chưa chốt. Xem [đánh giá quét nhãn](nutrition-label-scan.md).
+- Mọi tài khoản Google được dùng app sau đăng nhập, không cần duyệt từng UUID. Một database, dữ liệu riêng theo user_id. Riêng quét nhãn dinh dưỡng ưu tiên độ chính xác trong trần đã chốt ngày 2026-10-20: 300.000 VND/1.000 lần quét, gồm lỗi/thử lại/đối chiếu và thuế/phí. Đã chọn GPT-5.6 Luna cho quét nhãn ngày 2026-10-27 vì chi phí phù hợp và chủ dự án chấp nhận kết quả thử; đã chốt hạn mức 20/ngày và 600/tháng toàn app; không tự bật billing. Quyết định này không thay provider hoặc chính sách miễn phí của luồng nhập câu hiện hành. Xem [đánh giá quét nhãn](nutrition-label-scan.md).
 - Cùng bàn quyết định kiến trúc quan trọng trước triển khai. Đây là dự án xây sản phẩm; không mặc định tổ chức bài học.
 
 ## Luồng online hiện tại
@@ -27,7 +31,7 @@ flowchart LR
     Repo --> API[Supabase Data API]
     API --> DB[(PostgreSQL: grants + RLS + Google identity)]
     UI --> Fn[Edge Function food-draft: auth và bản nháp]
-    Fn --> Gemini[Gemini Free: cần cấu hình Secrets và thử API thật]
+    Fn --> Gemini[Gemini Free: phân tích mô tả món]
     Fn --> DB
 ```
 
@@ -68,7 +72,7 @@ Sửa/xóa từ repository có điều kiện version đang đọc. Nếu không
 - .env.local đã có URL và Publishable key đúng project; API Auth trả 200, đọc foods bằng anonymous trả 401. Google provider đã bật. Đã xác nhận một món/dòng nhật ký do chủ dự án thêm tồn tại hosted. Migration allow_google_accounts đã áp dụng bằng execute_sql sau khi apply_migration lỗi requestState; policy bốn bảng là owned_google_user. Kiểm tra quyền chủ dự án vẫn true và dữ liệu còn nguyên. Chưa thử OAuth với tài khoản Google thứ hai hoặc đầy đủ CRUD/hai thiết bị.
 - UI chỉ báo lưu thành công sau phản hồi server, dùng snapshot/version server trả về, giữ form khi lỗi và ngăn lưu đồng thời. Tải lại dữ liệu bằng nút riêng; không có reset demo hoặc hoàn tác toàn bộ state trong chế độ online.
 - Advisors có thông tin RLS không policy trên members (cố ý deny client), foreign key diary_entries(user_id, food_id) chưa có covering index và index ngày chưa sử dụng do database còn trống. Xem docs/supabase-connection-check.md; chưa thay schema trong lần kiểm tra này.
-- Ảnh đại diện thư viện đã có Storage riêng tư; chưa có ảnh riêng từng dòng nhật ký, AI thật, realtime hoặc hosting frontend. Load repository hiện đọc toàn bộ dữ liệu của tài khoản theo trang; không phải một snapshot giao dịch xuyên các bảng. Mỗi mutation cập nhật bản ghi/nhóm bản ghi được server trả về; thay đổi từ thiết bị khác cần tải lại. Khi dữ liệu lớn, cân nhắc tải theo ngày/tháng.
+- Ảnh đại diện thư viện đã có Storage riêng tư; chưa có ảnh riêng từng dòng nhật ký, realtime hoặc hosting frontend. Nhập câu đã có Gemini preview thật; OCR Luna đã có3 lượt hosted success do chủ dự án thử, chưa đối chiếu độ đúng từng số. Load repository hiện đọc toàn bộ dữ liệu của tài khoản theo trang; không phải một snapshot giao dịch xuyên các bảng. Mỗi mutation cập nhật bản ghi/nhóm bản ghi được server trả về; thay đổi từ thiết bị khác cần tải lại. Khi dữ liệu lớn, cân nhắc tải theo ngày/tháng.
 - Không copy dữ liệu localStorage hay fixture vào tài khoản online tự động. Nếu muốn chuyển món thật đã nhập, cần một luồng import riêng có xem trước.
 
 ## Lộ trình tiếp nối

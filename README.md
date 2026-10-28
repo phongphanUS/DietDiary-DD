@@ -1,6 +1,20 @@
 # DietDiary
 
+## Đọc nhãn dinh dưỡng bằng Luna
+
+Mở **Thư viện → Thêm món → Chụp nhãn**: chụp/chọn/kéo thả/dán ảnh, bấm Đọc nhãn, sửa bản nháp rồi xác nhận lưu. Backend nutrition-label v1/migration đã triển khai; cần OPENAI_API_KEY trong Supabase Secrets. Hạn mức20/ngày,600/tháng toàn app. Xem [cấu hình và kiểm chứng](docs/nutrition-label-implementation.md), [câu hỏi/quyết định quan trọng](docs/decisions.md).
+
+Mốc sau OCR: core236/236, auditAI238/251, tổng474/487; npm test vẫn exit1 do13 lỗi AI cũ. Đã kiểm tra component offline/CORS/gateway/quyền, chưa nghiệm thu camera/UI responsive hoặc Luna production thật.
+
+Bản để cài thử OCR: Android [0.1.7 APK](artifacts/android/DietDiary-0.1.7.apk), Windows [0.1.1 Setup](artifacts/windows/DietDiary-0.1.1-Windows-x64-Setup.exe). Files artifacts không lên Git; người clone phải build. Backend cần OPENAI_API_KEY trong Secrets trước lượt dùng thật.
+
 Bản mẫu giao diện nhật ký calories/macro cá nhân, tiếng Việt, dark mode, dùng trên trình duyệt điện thoại và laptop.
+
+## Ứng dụng Windows cá nhân
+
+Đã chọn Electron cho Windows 10/11 x64. Build bằng `npm.cmd run windows:exe`, bộ cài ở `artifacts/windows/DietDiary-0.1.0-Windows-x64-Setup.exe`. Không cần Vite; Google login/Supabase/AI vẫn cần mạng. Chưa có micro Windows hoặc tự cập nhật. Xem [cài đặt, build và kiểm chứng](docs/windows-personal.md).
+
+Kiểm tra riêng: `npm.cmd run test:windows`; smoke sau build: `npm.cmd run test:windows:smoke`. Bộ thường hiện 207/207, AI audit 238/251, tổng 445/458, exit 1 do 13 lỗi AI đã biết. Số thấp hơn trong lịch sử bên dưới là mốc trước Windows.
 
 ## Nhận và chạy mã nguồn
 
@@ -10,13 +24,13 @@ Không chia sẻ `.env.local` hoặc khóa bí mật qua Git. Việc được đ
 
 Build Android trên máy khác cần Java 21 và Android SDK 36 theo [hướng dẫn Android](docs/android-personal.md). Keystore không nằm trong repo; giữ bản sao riêng của keystore cũ để ký bản cập nhật cài đè APK đã phát hành cá nhân.
 
-Trạng thái kiểm thử gần nhất được ghi nhận: bộ thường 184/184, audit AI 238/251; tổng 422/435 và 13 ca còn lỗi. `npm.cmd test` phải trả thất bại khi còn các ca này; xem [audit AI](docs/ai-edge-case-audit.md). Đây không phải tuyên bố mọi tính năng đã nghiệm thu trên thiết bị thật.
+Trạng thái kiểm thử 2026-10-19: bộ thường 198/198, audit AI 238/251; tổng 436/449 và 13 ca còn lỗi. `npm.cmd test` phải trả thất bại khi còn các ca này; xem [audit AI](docs/ai-edge-case-audit.md). Đây không phải tuyên bố mọi tính năng đã nghiệm thu trên thiết bị thật.
 
 ## Chạy local
 
 Android APK cá nhân: xem [docs/android-personal.md](docs/android-personal.md). npm.cmd run android:apk dùng bộ Java/SDK portable trong artifacts để build APK chứa sẵn giao diện; không cần chạy Vite để mở app. Google callback cần được thêm trong Supabase. AI giữ nguyên các lỗi audit đã ghi.
 
-Nhập giọng nói: từ APK 0.1.2, nút micro dùng SpeechRecognizer ngay trong DietDiary, xin quyền Micro khi bấm lần đầu, có chữ tạm/Dừng/Hủy. Thay hộp thoại ngoài của 0.1.1 sau báo lỗi trên iQOO Neo 10; chưa nghiệm thu trên máy thật. Chữ cuối nối vào ô nhập để sửa, không tự gửi AI/lưu nhật ký. Web cần trình duyệt hỗ trợ và HTTPS/localhost; HTTP IP LAN dùng nhập chữ hoặc APK. Xem [docs/voice-input.md](docs/voice-input.md).
+Nhập giọng nói: APK 0.1.6 dùng SpeechRecognizer ngay trong DietDiary, ưu tiên Speech Recognition & Synthesis của Google (com.google.android.tts), rồi dịch vụ Google cũ nếu đang bật. Cho chọn dịch vụ khác, hiện mã lỗi/thời gian/stage, và có nút tải dữ liệu tiếng Việt khi dịch vụ báo chưa sẵn sàng (mã 13, Android API 34+); chỉ tải khi người dùng bấm, không tự nghe sau tải. 0.1.6 thêm binding while-in-use từ Activity tới Google Speech để xử lý audio bị Android silenced; chỉ tồn tại trong lượt nghe, không đổi quyền nền lâu dài. Bản debug lưu tối đa 32 sự kiện bước/mã lỗi/thời gian vào file riêng trong app để đọc qua USB; không ghi chữ, audio hoặc identity. Trạng thái tải nằm cạnh nút và lỗi có mã thiết lập riêng. Xin quyền Micro khi bấm lần đầu, có chữ tạm/Dừng/Hủy; Chủ dự án đã nhận chữ trên iQOO Neo 10 ngày 2026-10-19; log có kết quả và metadata phiên thu silenced=false. Chưa nghiệm thu toàn bộ Hủy/rời app/nhiều lượt hoặc tải model. Chữ cuối nối vào ô nhập để sửa, không tự gửi AI/lưu nhật ký. Web cần trình duyệt hỗ trợ và HTTPS/localhost; HTTP IP LAN dùng nhập chữ hoặc APK. Xem [docs/voice-input.md](docs/voice-input.md).
 
 Môi trường đã kiểm tra: Node.js 22.21.0, npm 10.9.4. Dependency được khóa trong package-lock.json. React 19.3.0, Vite 8.3.4, TypeScript 6.0.3 (tương thích typescript-eslint đang dùng).
 
@@ -53,7 +67,7 @@ Build ra dist/. `npm.cmd run preview` mở bản build trên loopback. Test dùn
 
 ## Giới hạn
 
-Audit AI riêng tại [docs/ai-edge-case-audit.md](docs/ai-edge-case-audit.md): 251 ca code/mock/PGlite/replay, 238 đạt và 13 thất bại cần xử lý. Script test:ai-audit hiện trả exit code 1, được bao gồm trong npm.cmd test. Với 33 test giọng nói, bộ thường 184/184; tổng 422/435 đạt, 13 thất bại, exit code 1. Bộ 48 câu Gemini thật là kế hoạch thử, chưa được chạy mới trong audit.
+Audit AI riêng tại [docs/ai-edge-case-audit.md](docs/ai-edge-case-audit.md): 251 ca code/mock/PGlite/replay, 238 đạt và 13 thất bại cần xử lý. Script test:ai-audit hiện trả exit code 1, được bao gồm trong npm.cmd test. Với 47 test giọng nói/thiết lập ngôn ngữ, bộ thường 198/198; tổng 436/449 đạt, 13 thất bại, exit code 1. Bộ 48 câu Gemini thật là kế hoạch thử, chưa được chạy mới trong audit.
 
 Chuỗi nhiều lượt tại tests/ai-conversation.test.ts đã nối API client/handler, sửa form/chọn nguồn, repository/store và PostgreSQL cục bộ; 12 test mới đạt ở mốc trước Android/giọng nói (khi đó bộ thường 145/145). Gemini/Auth/transport trong chuỗi này là mô phỏng, không phải UI hoặc provider thật.
 
@@ -98,11 +112,22 @@ Kết quả kiểm chứng bản mẫu: [docs/prototype-validation.md](docs/prot
 
 ## Thử model đọc nhãn dinh dưỡng
 
+Đợt thử Luna 2026-10-27 đã hoàn tất 26 ảnh sau khi cập nhật key: 22/26 khớp dữ liệu, phí token suy khoảng 637 VND (chưa hóa đơn/thuế/phí), dưới trần đợt thử 5.000 VND; xem [kết quả và ngân sách](docs/nutrition-label-luna-2026-10-27.md). `python -X utf8 scripts/report-label-luna.py` chỉ xuất báo cáo từ response đã lưu, không gọi API. Runner yêu cầu `--budget-ledger artifacts/label-luna-2026-10-27/budget.json` cho Luna, dự trù trước request và giữ reservation khi thiếu usage; không xóa ledger để chạy lại. `node --test scripts/label-eval-budget.test.mjs` kiểm tra chính sách giới hạn/không retry/không cộng reasoning hai lần.
+
+Thử OCR local ngày 2026-10-26 theo yêu cầu chủ dự án: [báo cáo Tesseract.js/PaddleOCR](docs/nutrition-label-local-ocr-2026-10-26.md). Đây là benchmark riêng trên 26 ảnh cũ, không gọi API trả phí, không đổi dependencies app hoặc tích hợp web. Môi trường, model, chữ/tọa độ OCR, draft, JSON/CSV và báo cáo HTML nằm trong `artifacts/local-ocr-2026-10-26` (ngoài Git). Parser quy tắc tách khỏi engine, giữ thiếu là null và không suy kcal 4/4/9. Chưa có bản chép toàn văn để chấm CER/WER; chẩn đoán số xuất hiện trong OCR không phải độ chính xác trích xuất. Lệnh tái chạy/cấu hình/giới hạn ở báo cáo.
+
 Script đánh giá riêng, chưa nối UI và không tạo món thật. [Kết quả API và giới hạn](docs/nutrition-label-benchmark.md), [phương án/ngân sách](docs/nutrition-label-scan.md).
 
 - `node scripts/collect-label-benchmark.mjs`: tải nhãn công khai và manifest/hash vào artifacts/label-benchmark (ngoài Git).
 - `node scripts/run-label-benchmark.mjs --validate-only`: kiểm tra ảnh/hash, không gọi API.
 - `node scripts/run-label-benchmark.mjs --provider gemini --limit 18`: thử Gemini 3.8 Flash; `--provider openai --limit 18 --detail high` hoặc `low`: thử GPT-4o mini, có phí API.
 - `node scripts/summarize-label-benchmark.mjs`: tổng hợp response, số liệu, lỗi/quota, thời gian và token.
+
+Vòng ưu tiên độ chính xác 2026-10-20: [kết quả Astra/Sol/Argon](docs/nutrition-label-candidates-2026-10-20.md). Bộ cũ và 8 nhãn mới được báo riêng; không dùng giá GPT-4o mini để tính phí model mới.
+
+- `node scripts/collect-label-holdout.mjs`: tải nhãn mới thuộc mã sản phẩm khác bộ cũ vào artifacts/label-holdout-2026-10-20; phải đọc/chốt đáp án từ đúng ảnh trước khi gọi model, không tự dùng metadata làm đáp án.
+- `node scripts/run-label-benchmark.mjs --provider openai --model gpt-6-astra --detail original --limit 18`: thử Astra trên bộ cũ; thay model bằng gpt-5.6-sol để so sánh. Mặc định reasoning=medium/max output=4096, có `--reasoning` và `--max-output` để khai cấu hình rõ ràng.
+- Thêm `--manifest artifacts/label-holdout-2026-10-20/manifest.json --truth scripts/label-holdout-2026-10-20-ground-truth.json --limit 8` để dùng bộ nhãn mới; mỗi model nhận cùng ảnh/prompt/schema.
+- `node scripts/report-label-candidates.mjs`: tổng hợp lượt ứng viên đã hoàn tất, không gọi API. Runner ghi hash manifest/đáp án, usage gồm cached/reasoning; không cộng reasoning hai lần vào output OpenAI. Cấu hình original có thể tốn hơn high do giữ độ phân giải ảnh; số liệu chấm có ca chưa xác minh được lượng do lóa, không đồng nghĩa mọi đáp án là số đo chắc chắn.
 
 Key chỉ đặt trong environment hoặc .env.label-eval.local (Git ignore), tên GEMINI_API_KEY/OPENAI_API_KEY; không dùng VITE_ và không gửi key vào chat. Mỗi run dừng khi HTTP lỗi/quota, không retry tự động hoặc paid fallback. Đáp án đọc từ đúng ảnh trước khi gọi model, ở scripts/label-benchmark-ground-truth.json; chưa được người thứ hai kiểm tra độc lập.

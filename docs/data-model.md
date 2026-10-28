@@ -1,5 +1,7 @@
 # Mô hình dữ liệu đề xuất
 
+Mốc 2026-10-27: OCR đã thêm hai bảng private label_scan_policy/label_scan_requests và RPC backend-only để giữ chỗ hạn mức 20/ngày,600/tháng toàn app. Không có ảnh/nội dung OCR trong ledger. Food nhãn đã xác nhận vẫn dùng schema cũ, source_kind manual + provenance trong mô tả để giữ tương thích APK/Windows cũ; snapshot không đổi. Xem [triển khai OCR](nutrition-label-implementation.md).
+
 Ngày cập nhật: 2026-10-14. Đây là mô hình tổng thể cho yêu cầu trong brief.md. Schema bước đầu tại supabase/migrations/202610130001_initial.sql đã được kiểm thử PostgreSQL cục bộ và kiểm tra tồn tại trên Supabase hosted. Legacy initial/allow_google_accounts chưa baseline; migration food_images đã có history khớp file. Không chạy lại initial SQL. Các thực thể Serving, EstimationDraft và Photo bên dưới vẫn là thiết kế tương lai.
 
 Schema có public.profiles, public.foods, public.diary_entries, public.nutrition_targets và bảng app_private.members cũ. Quyết định mới: bỏ duyệt membership; migration allow_google_accounts kiểm tra Google identity và auth.uid() = user_id trên mọi bảng public. Bảng members giữ lại, không còn quyết định quyền. Diary snapshot được trigger tạo từ món của chính chủ sở hữu, giữ bất biến khi sửa lượng/ngày. Sửa đồng thời dùng version do database tăng và điều kiện version trong repository. Đã xác nhận thêm món/dòng nhật ký trên hosted, chưa kiểm chứng đầy đủ CRUD/hai thiết bị. Xem docs/architecture.md.
