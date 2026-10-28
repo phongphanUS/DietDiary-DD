@@ -1,5 +1,7 @@
 # Thử đọc nhãn dinh dưỡng
 
+Đường dẫn script cập nhật ngày 2026-10-28 sau khi gom vào `scripts/label-evaluation/`; giữ nguyên kết quả của đợt thử.
+
 Ngày cập nhật: 2026-10-20. Lượt thử API: 2026-10-15. Kết quả chỉ của model thực sự được gọi bên dưới; không dùng khả năng đọc ảnh của trợ lý hiện tại để giả lập GPT-4o mini.
 
 ## Kết quả và lựa chọn
@@ -194,8 +196,8 @@ Xem kết quả OpenAI phía trên.
 
 - [FDA: mẫu nhãn giáo dục](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/nutrition-facts-label-images-download).
 - Open Food Facts contributors: ảnh CC BY-SA, metadata ODbL; URL và SHA-256 từng ảnh ở artifacts/label-benchmark/manifest.json. Ảnh/response nằm ngoài Git; không thêm Food thật, không gửi dữ liệu tài khoản.
-- Đáp án và tags: scripts/label-benchmark-ground-truth.json. Kết quả có prompt/schema, model báo về, token và phản hồi từng ảnh ở artifacts/label-benchmark/runs.
-- node scripts/collect-label-benchmark.mjs: thu thập; node scripts/run-label-benchmark.mjs --validate-only: kiểm tra file/hash, không gọi API.
-- node scripts/run-label-benchmark.mjs --provider gemini --limit 18: thử Gemini.
-- node scripts/run-label-benchmark.mjs --provider openai --limit 18 --detail high: thử đúng gpt-4o-mini, cần API key/quyền sử dụng và sẽ có phí. Không tự chạy khi chưa có key.
-- node scripts/summarize-label-benchmark.mjs: tổng hợp những lượt đã hoàn thành. Không retry tự động; dừng khi HTTP lỗi/quota. Khóa đọc từ .env.label-eval.local hoặc environment, không ghi vào log.
+- Đáp án và tags: scripts/label-evaluation/label-benchmark-ground-truth.json. Kết quả có prompt/schema, model báo về, token và phản hồi từng ảnh ở artifacts/label-benchmark/runs.
+- node scripts/label-evaluation/collect-label-benchmark.mjs: thu thập; node scripts/label-evaluation/run-label-benchmark.mjs --validate-only: kiểm tra file/hash, không gọi API.
+- node scripts/label-evaluation/run-label-benchmark.mjs --provider gemini --limit 18: thử Gemini.
+- node scripts/label-evaluation/run-label-benchmark.mjs --provider openai --limit 18 --detail high: thử đúng gpt-4o-mini, cần API key/quyền sử dụng và sẽ có phí. Không tự chạy khi chưa có key.
+- node scripts/label-evaluation/summarize-label-benchmark.mjs: tổng hợp những lượt đã hoàn thành. Không retry tự động; dừng khi HTTP lỗi/quota. Khóa đọc từ .env.label-eval.local hoặc environment, không ghi vào log.

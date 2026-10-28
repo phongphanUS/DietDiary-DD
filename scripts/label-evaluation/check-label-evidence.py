@@ -3,7 +3,7 @@ import json
 from PIL import Image, ImageOps, ImageDraw
 import pypdfium2 as pdfium
 
-root=Path(__file__).resolve().parents[1]
+root=Path(__file__).resolve().parents[2]
 qa=root/'artifacts/label-evidence-qa-2026-10-20'
 pdf=pdfium.PdfDocument(str(root/'artifacts/nutrition-label-evidence-2026-10-20/DietDiary-Ket-qua-thu-nhan-dinh-duong-2026-10-20.pdf'))
 outside=[]

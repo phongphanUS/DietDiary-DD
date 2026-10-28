@@ -25,3 +25,5 @@ android/app/src/main/assets/capacitor.plugins.json
 supabase/.temp/
 supabase/.branches/
 android/.kotlin/
+__pycache__/
+*.py[cod]

@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
-PROJECT = Path(__file__).resolve().parents[1]
+PROJECT = Path(__file__).resolve().parents[2]
 DEST = PROJECT / 'artifacts/nutrition-label-evidence-2026-10-20'
 DEST.mkdir(parents=True, exist_ok=True)
 (DEST / 'images').mkdir(exist_ok=True)
@@ -28,8 +28,8 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8-sig'))
 
 datasets = [
-    ('Bộ cũ', PROJECT / 'artifacts/label-benchmark/manifest.json', PROJECT / 'scripts/label-benchmark-ground-truth.json'),
-    ('Bộ mới', PROJECT / 'artifacts/label-holdout-2026-10-20/manifest.json', PROJECT / 'scripts/label-holdout-2026-10-20-ground-truth.json'),
+    ('Bộ cũ', PROJECT / 'artifacts/label-benchmark/manifest.json', PROJECT / 'scripts/label-evaluation/label-benchmark-ground-truth.json'),
+    ('Bộ mới', PROJECT / 'artifacts/label-holdout-2026-10-20/manifest.json', PROJECT / 'scripts/label-evaluation/label-holdout-2026-10-20-ground-truth.json'),
 ]
 FIELDS = ['basisQuantity', 'basisUnit', 'kcal', 'proteinG', 'carbsG', 'fatG', 'needsReview']
 CONFIGS = [

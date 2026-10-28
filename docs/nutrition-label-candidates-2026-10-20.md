@@ -1,5 +1,7 @@
 # Thử ứng viên đọc nhãn — 2026-10-20
 
+Đường dẫn script cập nhật ngày 2026-10-28 sau khi gom vào `scripts/label-evaluation/`; giữ nguyên kết quả của đợt thử.
+
 Ngày cập nhật: 2026-10-20. Đã chạy API thật bằng key người dùng cập nhật; không thay model của cuộc chat để giả lập kết quả. Các kết quả cũ 401 vẫn là lịch sử trước đổi key, không phải trạng thái hiện tại.
 
 ## Kết quả
@@ -38,12 +40,12 @@ Chưa chọn provider chính thức, chưa sửa backend/UI, chưa tạo Food ha
 ## Dữ liệu tái kiểm tra
 
 - Mẫu mới: artifacts/label-holdout-2026-10-20/manifest.json, URL nguồn/ảnh, SHA-256; ảnh CC BY-SA, metadata ODbL (Open Food Facts contributors).
-- Đáp án mới: scripts/label-holdout-2026-10-20-ground-truth.json. Nhãn cũ: scripts/label-benchmark-ground-truth.json.
+- Đáp án mới: scripts/label-evaluation/label-holdout-2026-10-20-ground-truth.json. Nhãn cũ: scripts/label-evaluation/label-benchmark-ground-truth.json.
 - Response/schema/prompt/usage/model thực trả: artifacts/label-benchmark/runs; tổng hợp máy đọc được: artifacts/label-benchmark/candidates-2026-10-20.json.
-- node scripts/probe-label-models.mjs: kiểm tra metadata, chỉ log mã trạng thái/lỗi whitelist; không key/headers/raw error.
-- node scripts/run-label-benchmark.mjs --provider openai --model gpt-6-astra --detail original --limit 18: bộ cũ; dùng gpt-5.6-sol để so.
-- Thêm --manifest artifacts/label-holdout-2026-10-20/manifest.json --truth scripts/label-holdout-2026-10-20-ground-truth.json --limit 8 để chạy bộ mới.
-- node scripts/report-label-candidates.mjs: tổng hợp lượt đã hoàn thành, không gọi API. Không dùng script báo cáo mini cũ để tính phí Astra/Sol.
+- node scripts/label-evaluation/probe-label-models.mjs: kiểm tra metadata, chỉ log mã trạng thái/lỗi whitelist; không key/headers/raw error.
+- node scripts/label-evaluation/run-label-benchmark.mjs --provider openai --model gpt-6-astra --detail original --limit 18: bộ cũ; dùng gpt-5.6-sol để so.
+- Thêm --manifest artifacts/label-holdout-2026-10-20/manifest.json --truth scripts/label-evaluation/label-holdout-2026-10-20-ground-truth.json --limit 8 để chạy bộ mới.
+- node scripts/label-evaluation/report-label-candidates.mjs: tổng hợp lượt đã hoàn thành, không gọi API. Không dùng script báo cáo mini cũ để tính phí Astra/Sol.
 
 ## Nguồn chính thức
 

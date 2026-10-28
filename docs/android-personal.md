@@ -36,7 +36,7 @@ Bản 0.1.7 (versionCode 8) bổ sung tab Chụp nhãn Luna. APK: artifacts/andr
 Java/CLI/SDK tải từ Adoptium và Google, checksum kiểm tra trước giải nén. Đặt trong artifacts/android-tools và artifacts/android-sdk; Gradle cache/Android user files trong artifacts. Không cài Android Studio hoặc đổi JAVA_HOME/PATH toàn máy.
 
 - npm.cmd run android:sync: web build và đồng bộ Android.
-- npm.cmd run android:apk: scripts/build-android.ps1 build/sync → assembleDebug → apksigner verify → copy artifacts/android/DietDiary-<versionName>.apk và .sha256. Script đọc versionName từ app/build.gradle; hiện 0.1.6. File PowerShell giữ UTF-8 BOM để Windows PowerShell 5 đọc đúng thông báo tiếng Việt.
+- npm.cmd run android:apk: scripts/build-android.ps1 build/sync → assembleDebug → apksigner verify → copy artifacts/android/DietDiary-<versionName>.apk và .sha256. Script đọc versionName từ app/build.gradle; hiện 0.1.7 (cập nhật 2026-10-28). File PowerShell giữ UTF-8 BOM để Windows PowerShell 5 đọc đúng thông báo tiếng Việt.
 - Có thể chạy script với -SkipWebBuild sau khi đã build web hiện hành.
 - local.properties và generated assets/build/cache/keystore bị ignore; nguồn Android/Gradle wrapper/config được giữ.
 - Giữ debug keystore riêng tư cho lần cập nhật tiếp theo. Không xóa cache/artifacts tùy tiện trong khi build.

@@ -1,6 +1,6 @@
 # DietDiary — Brief sản phẩm
 
-Ngày cập nhật: 2026-10-27. Trạng thái: yêu cầu cốt lõi đã được chủ dự án xác nhận; các đề xuất và quyết định còn mở được ghi riêng.
+Ngày cập nhật: 2026-10-28. Trạng thái: yêu cầu cốt lõi đã được chủ dự án xác nhận; các đề xuất và quyết định còn mở được ghi riêng.
 
 Quy ước cập nhật: chủ dự án cho phép Codex chủ động sửa brief, rules và tài liệu liên quan khi cần hoặc khi có ý tưởng/yêu cầu mới. Yêu cầu đã chốt được cập nhật vào nội dung chính; ý tưởng đang cân nhắc được ghi riêng. Giữ các tài liệu nhất quán và thông báo ngắn về thay đổi đáng chú ý; xem AGENTS.md.
 
@@ -121,7 +121,7 @@ Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc v�
 ### Chưa thuộc phạm vi
 
 - Viết lại giao diện native/App Store/Google Play công khai, offline sync, biểu đồ nâng cao, chia sẻ công khai, mạng xã hội. APK Android cá nhân bằng Capacitor đã được yêu cầu trong đợt hiện tại.
-- Ước tính macro từ ảnh món ăn, barcode, lập thực đơn và tư vấn điều trị. Đọc số liệu in trên nhãn dinh dưỡng là yêu cầu riêng mới ngày 2026-10-15, đang đánh giá phương án; chưa triển khai.
+- Ước tính macro từ ảnh món ăn, barcode, lập thực đơn và tư vấn điều trị. Đọc số liệu in trên nhãn dinh dưỡng là luồng riêng đã triển khai bằng Luna; xem mục yêu cầu đã xác nhận và docs/nutrition-label-implementation.md.
 - Phân loại sáng/trưa/tối/ăn vặt, ghi cảm xúc/cân nặng hằng ngày: chưa được xác nhận, không mặc định thêm.
 
 ## 5. Công nghệ và trạng thái triển khai
@@ -169,11 +169,11 @@ Không coi demo luồng AI bằng dữ liệu giả là hoàn thành tính năng
 
 ## 8. Quyết định còn mở
 
-- Quét nhãn dinh dưỡng: ưu tiên độ chính xác trong trần đã chốt 300.000 VND/1.000 lần quét ngày 2026-10-20; provider/cơ chế giới hạn còn mở. Đề xuất so sánh trên nhãn mới trước khi chọn, giữ luồng đọc ảnh → draft có cơ sở/đơn vị → sửa/xác nhận một lần → lưu thư viện. Ảnh quét do người dùng chủ động gửi là luồng riêng, không tự gửi ảnh đại diện đã lưu lên AI. Xem [đánh giá quét nhãn và tiêu chí nghiệm thu đề xuất](docs/nutrition-label-scan.md).
+- Quét nhãn dinh dưỡng: ưu tiên độ chính xác trong trần đã chốt 300.000 VND/1.000 lần quét ngày 2026-10-20; đã chọn Luna và giới hạn 20 lượt/ngày, 600 lượt/tháng toàn app. Còn cần nghiệm thu camera/UI, độ đúng số liệu và lưu món thật. Giữ luồng đọc ảnh → draft có cơ sở/đơn vị → sửa/xác nhận một lần → lưu thư viện. Ảnh quét do người dùng chủ động gửi là luồng riêng, không tự gửi ảnh đại diện đã lưu lên AI. Xem [đánh giá quét nhãn và tiêu chí nghiệm thu đề xuất](docs/nutrition-label-scan.md).
 - Chính sách mọi câu qua AI đã chốt và luồng món thư viện đã nối. Còn cần kiểm chứng chất lượng/độ trễ model thật và UI xác nhận mới; schema nhật ký độc lập cho món mới chưa chốt. Không tự coi bí đao=bí đỏ hoặc gửi toàn bộ thư viện cho AI. Xem docs/food-logging-review.md và docs/natural-language-implementation.md.
 
 - Đề xuất pipeline LLM output theo schema → tìm ứng viên/đối chiếu thuộc tính → đổi lượng/validation → draft/xác nhận. Vector search là công cụ tìm ứng viên, không đảm bảo đúng món; khẩu phần “bát/lưng bát” cần quy đổi riêng hoặc giả định được duyệt. Gemini Free qua backend đã chọn cho lượt thử; nguồn dinh dưỡng tham khảo, embedding và hạ tầng bổ sung chưa chốt. Đánh giá chi tiết trong docs/natural-language-diary.md; không tự chuyển sang OpenAI trả phí/FastAPI/Chroma/Milvus.
-- Giai đoạn đầu câu chữ → món thư viện → draft/xác nhận đã triển khai; micro đã bổ sung để nhập chữ bằng lời nói, chưa thử nghe trên thiết bị thật. Món mới cần tra/ước tính, lưu nhật ký độc lập rồi đề nghị lưu thư viện; Gemini Free đã nhận draft qua API thật, còn schema/lưu món mới là bước tiếp theo. Mì và ham mặc định thành hai dòng. Xem [luồng câu tự nhiên](docs/natural-language-diary.md).
+- Giai đoạn đầu câu chữ → món thư viện → draft/xác nhận đã triển khai; micro đã nhận được chữ trên iQOO Neo 10 ngày 2026-10-19, chưa nghiệm thu đầy đủ Hủy/rời app/nhiều lượt hoặc tải model. Món mới cần tra/ước tính, lưu nhật ký độc lập rồi đề nghị lưu thư viện; Gemini Free đã nhận draft qua API thật, còn schema/lưu món mới là bước tiếp theo. Mì và ham mặc định thành hai dòng. Xem [luồng câu tự nhiên](docs/natural-language-diary.md).
 
 - Hosting frontend còn mở, đã chọn Gemini Free cho lượt thử; backend đã chọn Supabase Free và frontend React + TypeScript + Vite. Kiểm chứng cấu hình và tích hợp thật trước khi coi là hoàn thành.
 - Đã triển khai TDEE theo Mifflin–St Jeor và năm hệ số vận động thông dụng, mức tăng/giảm calories người dùng nhập. Preset macro theo cân nặng đã chọn; không gọi một tỷ lệ chung là “macro chuẩn”. Xem docs/nutrition.md.

@@ -1,13 +1,13 @@
 # Hướng dẫn làm việc trong DietDiary
 
-Cập nhật: 2026-10-27.
+Cập nhật: 2026-10-28.
 
 ## Đọc và thứ tự ưu tiên
 
 - Đọc brief.md trước khi thay đổi sản phẩm; đọc docs/data-model.md và docs/nutrition.md khi làm phần liên quan.
 - Chỉ dẫn trực tiếp mới nhất của chủ dự án được ưu tiên. Cập nhật tài liệu khi họ thay đổi yêu cầu.
 - Phân biệt yêu cầu đã xác nhận, đề xuất kỹ thuật và quyết định còn mở. Không biến đề xuất thành yêu cầu đã được chốt.
-- Giao tiếp và nội dung sản phẩm bằng tiếng Việt; tên biến và code có thể dùng tiếng Anh.
+- Giao tiếp và nội dung sản phẩm bằng tiếng Việt; tên biến và code có thể dùng tiếng Anh. Theo yêu cầu 2026-10-28, README, trang hướng dẫn chính của repository và commit message trên GitHub dùng tiếng Anh; tài liệu sản phẩm/làm việc chi tiết giữ tiếng Việt để trao đổi với chủ dự án.
 
 ## Cập nhật tài liệu theo quá trình phát triển
 
@@ -35,7 +35,7 @@ Cập nhật: 2026-10-27.
 - Văn bản UI trực tiếp: nhãn, số liệu, hướng dẫn cần thiết và lỗi; không thêm khẩu hiệu, lời động viên hoặc khối trang trí chỉ chứa câu sáo rỗng. Ví dụ: “Thêm từ thư viện”, “Mục tiêu dinh dưỡng”, không “Mục tiêu là một hướng dẫn”.
 - Thư viện riêng, ban đầu trống; tái sử dụng món đã lưu không cần gọi AI.
 - Nếu các thành phần món đã có trong thư viện, lấy đúng bản ghi và lượng người dùng chọn để tính; không hỏi lại macro hoặc thay bằng món tương tự trên web. Xem docs/flow-trial.md để hiểu tình huống thử, không coi đó là dữ liệu thật đã lưu.
-- Ưu tiên dịch vụ miễn phí cho các luồng hiện hành. Riêng quét nutrition label: Trần chi phí quét nhãn đã chốt ngày 2026-10-20: tối đa 300.000 VND/1.000 lần quét (300 VND/lần), ưu tiên độ chính xác trong trần này. Dự toán phải tính cả lượt lỗi, thử lại, đối chiếu và thuế/phí liên quan, không chỉ lần lưu thành công. Trần vận hành này không phải quyền tự chi cho benchmark: trước mọi đợt thử API trả phí mới phải nêu dự toán và được chủ dự án xác nhận tổng ngân sách đợt thử. Đã chọn GPT-5.6 Luna cho quét nhãn ngày 2026-10-27 sau khi chủ dự án xem kết quả và chấp nhận giới hạn của bộ thử; cơ chế giới hạn tổng/quota và triển khai còn cần thống nhất; không coi trả phí là bằng chứng chính xác hơn, không giảm chất lượng ảnh chỉ để đạt giá cũ. Đánh giá bằng nhãn mới, đúng cột/cơ sở và khả năng báo thiếu thay vì đoán; AI vẫn chỉ điền draft để xác nhận. Không tự bật billing, chi tiêu không giới hạn hoặc thêm paid fallback. Các luồng khác giữ quyết định miễn phí hiện hành.
+- Ưu tiên dịch vụ miễn phí cho các luồng hiện hành. Riêng quét nutrition label: Trần chi phí quét nhãn đã chốt ngày 2026-10-20: tối đa 300.000 VND/1.000 lần quét (300 VND/lần), ưu tiên độ chính xác trong trần này. Dự toán phải tính cả lượt lỗi, thử lại, đối chiếu và thuế/phí liên quan, không chỉ lần lưu thành công. Trần vận hành này không phải quyền tự chi cho benchmark: trước mọi đợt thử API trả phí mới phải nêu dự toán và được chủ dự án xác nhận tổng ngân sách đợt thử. Đã chọn GPT-5.6 Luna cho quét nhãn ngày 2026-10-27 sau khi chủ dự án xem kết quả và chấp nhận giới hạn của bộ thử; đã chốt và triển khai hạn mức 20 lượt/ngày, 600 lượt/tháng toàn app; còn cần nghiệm thu camera/UI, số liệu và lưu món thật; không coi trả phí là bằng chứng chính xác hơn, không giảm chất lượng ảnh chỉ để đạt giá cũ. Đánh giá bằng nhãn mới, đúng cột/cơ sở và khả năng báo thiếu thay vì đoán; AI vẫn chỉ điền draft để xác nhận. Không tự bật billing, chi tiêu không giới hạn hoặc thêm paid fallback. Các luồng khác giữ quyết định miễn phí hiện hành.
 
 ## Quy tắc dữ liệu
 

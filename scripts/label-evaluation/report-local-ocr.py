@@ -10,7 +10,7 @@ import statistics
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'artifacts/local-ocr-2026-10-26'
 FIELDS = ['basisQuantity', 'basisUnit', 'kcal', 'proteinG', 'carbsG', 'fatG', 'needsReview']
 CORE = FIELDS[:6]
@@ -37,7 +37,7 @@ def export():
     inputs = read(OUT / 'inputs.json')['cases']
     truths = {}
     for name in ['label-benchmark-ground-truth.json', 'label-holdout-2026-10-20-ground-truth.json']:
-        truth = read(ROOT / 'scripts' / name)
+        truth = read(ROOT / 'scripts/label-evaluation' / name)
         truths.update({key: dict(zip(truth['fields'], value['values'])) for key, value in truth['cases'].items()})
     evidence = read(ROOT / 'artifacts/nutrition-label-evidence-2026-10-20/results.json')
     previous = {case['id']: case['results']['sol'] for case in evidence['cases']}
@@ -133,7 +133,7 @@ Ví dụ: ảnh holdout-8801073114814-en có đủ các số trong OCR nhưng pa
 
 ## Tái chạy
 
-Môi trường riêng dưới `artifacts/local-ocr-2026-10-26/runtime-js` và `runtime-py`, không đổi dependencies app. Thứ tự: `python scripts/prepare-local-ocr.py`; `node scripts/run-local-tesseract.mjs`; `python scripts/prepare-ocr-images.py` và `node scripts/run-local-tesseract.mjs --enhanced` cho cấu hình thứ hai; `artifacts/local-ocr-2026-10-26/runtime-py/Scripts/python.exe scripts/run-local-paddleocr.py`; `python scripts/test-local-ocr-parser.py`; `python -X utf8 scripts/report-local-ocr.py`. Giữ hash v1/v2 trong frozen-config.json; nếu chỉnh rule phải tạo phiên bản/vòng đánh giá mới. Không chạy script provider trả phí.
+Môi trường riêng dưới `artifacts/local-ocr-2026-10-26/runtime-js` và `runtime-py`, không đổi dependencies app. Thứ tự: `python scripts/label-evaluation/prepare-local-ocr.py`; `node scripts/label-evaluation/run-local-tesseract.mjs`; `python scripts/label-evaluation/prepare-ocr-images.py` và `node scripts/label-evaluation/run-local-tesseract.mjs --enhanced` cho cấu hình thứ hai; `artifacts/local-ocr-2026-10-26/runtime-py/Scripts/python.exe scripts/label-evaluation/run-local-paddleocr.py`; `python scripts/label-evaluation/test-local-ocr-parser.py`; `python -X utf8 scripts/label-evaluation/report-local-ocr.py`. Giữ hash v1/v2 trong frozen-config.json; nếu chỉnh rule phải tạo phiên bản/vòng đánh giá mới. Không chạy script provider trả phí.
 
 Nguồn: [Tesseract.js API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md), [PaddleOCR cài đặt](https://www.paddleocr.ai/latest/en/version3.x/installation.html), [PP-OCRv5 đa ngôn ngữ](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html).
 '''
@@ -196,7 +196,7 @@ Nguồn: [Tesseract.js API](https://github.com/naptha/tesseract.js/blob/master/d
                 if path.is_file():
                     z.write(path, str(path.relative_to(OUT)))
         for name in ['local-ocr-parser.py', 'local-ocr-parser-v1.py', 'prepare-local-ocr.py', 'prepare-ocr-images.py', 'run-local-paddleocr.py', 'run-local-tesseract.mjs', 'report-local-ocr.py', 'test-local-ocr-parser.py']:
-            z.write(ROOT / 'scripts' / name, 'scripts/' + name)
+            z.write(ROOT / 'scripts/label-evaluation' / name, 'scripts/label-evaluation/' + name)
     print(json.dumps({'summary': summaries, 'archiveBytes': archive.stat().st_size}, ensure_ascii=True, indent=2))
 
 

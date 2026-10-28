@@ -29,7 +29,7 @@ if (
   throw new Error('invalid_arguments')
 const root = path.resolve('artifacts/label-benchmark')
 const manifestPath = arg('--manifest') ?? path.join(root, 'manifest.json')
-const truthPath = arg('--truth') ?? 'scripts/label-benchmark-ground-truth.json'
+const truthPath = arg('--truth') ?? 'scripts/label-evaluation/label-benchmark-ground-truth.json'
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
 const truth = JSON.parse(await readFile(truthPath, 'utf8'))
 const imageRoot = path.dirname(path.resolve(manifestPath))

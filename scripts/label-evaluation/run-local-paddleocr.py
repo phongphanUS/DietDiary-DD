@@ -7,7 +7,7 @@ import faulthandler
 from importlib.metadata import version
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'artifacts/local-ocr-2026-10-26'
 os.environ['PADDLE_PDX_CACHE_HOME'] = str(OUT / 'models/paddlex')
 os.environ['OMP_NUM_THREADS'] = '2'

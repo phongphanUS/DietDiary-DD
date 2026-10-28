@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from PIL import Image, ImageOps, ImageFilter
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'artifacts/local-ocr-2026-10-26'
 target = OUT / 'prepared'
 target.mkdir(exist_ok=True)

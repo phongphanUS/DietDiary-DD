@@ -1,5 +1,7 @@
 # Thử OCR local cho nutrition label — 2026-10-26
 
+Đường dẫn script cập nhật ngày 2026-10-28 sau khi gom vào `scripts/label-evaluation/`; giữ nguyên kết quả của đợt thử.
+
 Lượt chạy: 2026-10-26. Hoàn tất báo cáo: 2026-10-27. Phí API: 0.
 
 Điểm chính bên dưới dùng parser v2 phát triển trên bộ đã biết, không phải kiểm chứng độc lập. Cột v1 giữ baseline đóng băng ban đầu.
@@ -51,7 +53,7 @@ Ví dụ: ảnh holdout-8801073114814-en có đủ các số trong OCR nhưng pa
 
 ## Tái chạy
 
-Môi trường riêng dưới `artifacts/local-ocr-2026-10-26/runtime-js` và `runtime-py`, không đổi dependencies app. Thứ tự: `python scripts/prepare-local-ocr.py`; `node scripts/run-local-tesseract.mjs`; `python scripts/prepare-ocr-images.py` và `node scripts/run-local-tesseract.mjs --enhanced` cho cấu hình thứ hai; `artifacts/local-ocr-2026-10-26/runtime-py/Scripts/python.exe scripts/run-local-paddleocr.py`; `python scripts/test-local-ocr-parser.py`; `python -X utf8 scripts/report-local-ocr.py`. Giữ hash v1/v2 trong frozen-config.json; nếu chỉnh rule phải tạo phiên bản/vòng đánh giá mới. Không chạy script provider trả phí.
+Môi trường riêng dưới `artifacts/local-ocr-2026-10-26/runtime-js` và `runtime-py`, không đổi dependencies app. Thứ tự: `python scripts/label-evaluation/prepare-local-ocr.py`; `node scripts/label-evaluation/run-local-tesseract.mjs`; `python scripts/label-evaluation/prepare-ocr-images.py` và `node scripts/label-evaluation/run-local-tesseract.mjs --enhanced` cho cấu hình thứ hai; `artifacts/local-ocr-2026-10-26/runtime-py/Scripts/python.exe scripts/label-evaluation/run-local-paddleocr.py`; `python scripts/label-evaluation/test-local-ocr-parser.py`; `python -X utf8 scripts/label-evaluation/report-local-ocr.py`. Giữ hash v1/v2 trong frozen-config.json; nếu chỉnh rule phải tạo phiên bản/vòng đánh giá mới. Không chạy script provider trả phí.
 
 Nguồn: [Tesseract.js API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md), [PaddleOCR cài đặt](https://www.paddleocr.ai/latest/en/version3.x/installation.html), [PP-OCRv5 đa ngôn ngữ](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html).
 
