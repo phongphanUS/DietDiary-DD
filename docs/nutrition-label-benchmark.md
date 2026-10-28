@@ -1,6 +1,6 @@
 # Thử đọc nhãn dinh dưỡng
 
-Ngày cập nhật: 2026-10-15. Kết quả chỉ của model thực sự được gọi bên dưới; không dùng khả năng đọc ảnh của trợ lý hiện tại để giả lập GPT-4o mini.
+Ngày cập nhật: 2026-10-20. Lượt thử API: 2026-10-15. Kết quả chỉ của model thực sự được gọi bên dưới; không dùng khả năng đọc ảnh của trợ lý hiện tại để giả lập GPT-4o mini.
 
 ## Kết quả và lựa chọn
 
@@ -14,9 +14,9 @@ Ngày cập nhật: 2026-10-15. Kết quả chỉ của model thực sự đư�
 
 Số liệu cốt lõi = lượng, đơn vị cơ sở và cả kcal/P/C/F. needsReview được chấm riêng phía dưới. Chi phí OpenAI tính từ token thật + giá niêm yết và tỷ giá giả định 26.000 VND/USD, chưa phải hóa đơn; tổng phép thử OpenAI khoảng 2.290 VND.
 
-Đề xuất Gemini 3.8 Flash cho bản thử miễn phí, giữ draft/nhập tay/thử lại khi lỗi. Chưa đủ bằng chứng ổn định để hứa quét số lượng lớn: Gemini có 3 lỗi 503 và 3 lỗi 429 trong 19 request, 13 phản hồi chấm được, 5 ảnh còn không có kết quả sau một lần thử lại chủ động thành công. Lệnh cuối thử các ảnh riêng tiếp tục hai request sau 429 trước khi trả kết quả; không gọi thêm sau đó. Không biết quota phút/ngày vì không lưu nội dung lỗi provider.
+Quyết định mới 2026-10-20: ưu tiên độ chính xác trong trần 300.000 VND/1.000 lần quét, gồm lỗi/thử lại/đối chiếu và thuế/phí; chưa chốt provider. Đề xuất ưu tiên Gemini vì miễn phí ở lượt thử 2026-10-15 không còn là kết luận hiện hành; cần đánh giá trên nhãn mới và kiểm tra lỗi bị lọt. Thống kê ban đầu giữ nguyên: Gemini có 3 lỗi 503 và 3 lỗi 429 trong 19 request, 13 phản hồi chấm được, 5 ảnh còn không có kết quả sau một lần thử lại chủ động thành công. Lệnh cuối thử các ảnh riêng tiếp tục hai request sau 429 trước khi trả kết quả; không gọi thêm sau đó. Không biết quota phút/ngày vì không lưu nội dung lỗi provider.
 
-GPT-4o mini high vượt ngân sách 10.000 VND/1.000 món; low gần hơn nhưng sai số nhiều. Không đề xuất hai cấu hình này cho yêu cầu hiện tại. Chưa chốt provider hoặc nối UI lưu sản phẩm.
+GPT-4o mini high vượt mức ngân sách cũ 10.000 VND/1.000 món, nhưng mức này không còn là trần bắt buộc. Các lỗi đọc thực tế vẫn cần xử lý; không loại high chỉ vì giá hoặc chọn lại chỉ vì đã tăng ngân sách. Low sai nhiều nên không đề xuất. Chưa chốt provider hoặc nối UI lưu sản phẩm.
 
 ### So sánh trên cùng ảnh có phản hồi
 

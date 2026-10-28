@@ -8,7 +8,10 @@ const folders = await readdir(path.join(root, 'runs'))
 const runs = []
 for (const folder of folders.sort()) {
   try {
-    runs.push(JSON.parse(await readFile(path.join(root, 'runs', folder, 'summary.json'), 'utf8')))
+    const run = JSON.parse(await readFile(path.join(root, 'runs', folder, 'summary.json'), 'utf8'))
+    // This legacy report has fixed baseline prices and observations. New candidate
+    // runs have their own report; never price them as GPT-4o mini or mix datasets.
+    if (['gpt-4o-mini', 'gemini-3.8-flash'].includes(run.model)) runs.push(run)
   } catch {
     /* In-progress runs have no summary yet. */
   }
@@ -91,9 +94,9 @@ ${comparison.map((c) => `| ${c.config} | ${c.coreCorrect}/${c.responses} | ${c.c
 
 Số liệu cốt lõi = lượng, đơn vị cơ sở và cả kcal/P/C/F. needsReview được chấm riêng phía dưới. Chi phí OpenAI tính từ token thật + giá niêm yết và tỷ giá giả định 26.000 VND/USD, chưa phải hóa đơn; tổng phép thử OpenAI khoảng ${Math.round(comparison.reduce((n, c) => n + (c.estimatedVnd ?? 0), 0)).toLocaleString('vi-VN')} VND.
 
-Đề xuất Gemini 3.8 Flash cho bản thử miễn phí, giữ draft/nhập tay/thử lại khi lỗi. Chưa đủ bằng chứng ổn định để hứa quét số lượng lớn: Gemini có 3 lỗi 503 và 3 lỗi 429 trong 19 request, 13 phản hồi chấm được, 5 ảnh còn không có kết quả sau một lần thử lại chủ động thành công. Lệnh cuối thử các ảnh riêng tiếp tục hai request sau 429 trước khi trả kết quả; không gọi thêm sau đó. Không biết quota phút/ngày vì không lưu nội dung lỗi provider.
+Quyết định mới 2026-10-20: tăng ngân sách và ưu tiên độ chính xác, chưa chốt trần mới/provider. Đề xuất ưu tiên Gemini vì miễn phí ở lượt thử 2026-10-15 không còn là kết luận hiện hành; cần đánh giá trên nhãn mới và kiểm tra lỗi bị lọt. Thống kê ban đầu giữ nguyên: Gemini có 3 lỗi 503 và 3 lỗi 429 trong 19 request, 13 phản hồi chấm được, 5 ảnh còn không có kết quả sau một lần thử lại chủ động thành công. Lệnh cuối thử các ảnh riêng tiếp tục hai request sau 429 trước khi trả kết quả; không gọi thêm sau đó. Không biết quota phút/ngày vì không lưu nội dung lỗi provider.
 
-GPT-4o mini high vượt ngân sách 10.000 VND/1.000 món; low gần hơn nhưng sai số nhiều. Không đề xuất hai cấu hình này cho yêu cầu hiện tại. Chưa chốt provider hoặc nối UI lưu sản phẩm.
+GPT-4o mini high vượt mức ngân sách cũ 10.000 VND/1.000 món, nhưng mức này không còn là trần bắt buộc. Các lỗi đọc thực tế vẫn cần xử lý; không loại high chỉ vì giá hoặc chọn lại chỉ vì đã tăng ngân sách. Low sai nhiều nên không đề xuất. Chưa chốt provider hoặc nối UI lưu sản phẩm.
 
 ### So sánh trên cùng ảnh có phản hồi
 

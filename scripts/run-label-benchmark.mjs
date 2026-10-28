@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import { reserve, settle } from './label-eval-budget.mjs'
 
 const arg = (name) => {
   const i = process.argv.indexOf(name)
@@ -10,9 +11,16 @@ const provider = arg('--provider') ?? 'gemini'
 const model = arg('--model') ?? (provider === 'gemini' ? 'gemini-3.8-flash' : 'gpt-4o-mini')
 const detail = arg('--detail') ?? 'high'
 const limit = Number(arg('--limit') ?? '2')
+const reasoningEffort = arg('--reasoning') ?? 'medium'
+const maxOutputTokens = Number(arg('--max-output') ?? '4096')
+const budgetLedgerPath = arg('--budget-ledger')
 if (
   !['gemini', 'openai'].includes(provider) ||
-  !['low', 'high'].includes(detail) ||
+  !['low', 'high', 'original'].includes(detail) ||
+  !['low', 'medium', 'high'].includes(reasoningEffort) ||
+  !Number.isInteger(maxOutputTokens) ||
+  maxOutputTokens < 512 ||
+  maxOutputTokens > 8192 ||
   !Number.isInteger(limit) ||
   limit < 1 ||
   limit > 30 ||
@@ -20,8 +28,11 @@ if (
 )
   throw new Error('invalid_arguments')
 const root = path.resolve('artifacts/label-benchmark')
-const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'))
-const truth = JSON.parse(await readFile('scripts/label-benchmark-ground-truth.json', 'utf8'))
+const manifestPath = arg('--manifest') ?? path.join(root, 'manifest.json')
+const truthPath = arg('--truth') ?? 'scripts/label-benchmark-ground-truth.json'
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+const truth = JSON.parse(await readFile(truthPath, 'utf8'))
+const imageRoot = path.dirname(path.resolve(manifestPath))
 const fields = truth.fields
 const selectedIds = arg('--ids')?.split(',')
 if (
@@ -33,7 +44,7 @@ const cases = manifest.cases
   .filter((c) => truth.cases[c.id] && (!selectedIds || selectedIds.includes(c.id)))
   .sort((a, b) => a.id.localeCompare(b.id))
 for (const c of cases) {
-  const bytes = await readFile(path.join(root, c.image))
+  const bytes = await readFile(path.join(imageRoot, c.image))
   if (createHash('sha256').update(bytes).digest('hex') !== c.sha256)
     throw new Error('image_hash_mismatch')
 }
@@ -47,6 +58,23 @@ if (process.argv.includes('--validate-only')) {
     }),
   )
   process.exit(0)
+}
+let budgetLedger = null
+if (model === 'gpt-5.6-luna') {
+  if (!budgetLedgerPath) throw new Error('luna_requires_approved_budget_ledger')
+  budgetLedger = JSON.parse(await readFile(budgetLedgerPath, 'utf8'))
+  if (
+    provider !== 'openai' ||
+    detail !== 'original' ||
+    reasoningEffort !== 'medium' ||
+    maxOutputTokens !== 4096 ||
+    budgetLedger.model !== model ||
+    budgetLedger.approvedTotalVnd !== 5000 ||
+    budgetLedger.approval !== 'user_okay_2026-10-27' ||
+    budgetLedger.apiCapUsd > 5000 / (26000 * 1.25) ||
+    budgetLedger.apiCapUsd <= 0
+  )
+    throw new Error('budget_configuration_mismatch')
 }
 // Secrets never enter prompts, request URLs, output files, or error messages.
 try {
@@ -84,7 +112,24 @@ await mkdir(outputDir, { recursive: true })
 const outcomes = []
 let stopReason = null
 for (const c of cases.slice(0, limit)) {
-  const bytes = await readFile(path.join(root, c.image))
+  let budgetEntry = null
+  if (budgetLedger) {
+    const imageTokens = budgetLedger.imageTokenBounds[c.id]
+    if (!Number.isSafeInteger(imageTokens) || imageTokens <= 0)
+      throw new Error('missing_image_token_bound')
+    // UTF-8 byte length is a conservative text/schema token bound; overhead is additional.
+    const inputBound =
+      imageTokens + Buffer.byteLength(prompt + JSON.stringify(schema), 'utf8') + 2048
+    budgetEntry = reserve(budgetLedger, c.id, inputBound, maxOutputTokens)
+    if (!budgetEntry) {
+      stopReason = 'approved_budget_limit'
+      break
+    }
+    budgetLedger.entries.push(budgetEntry)
+    // Persist BEFORE sending: interrupted/unknown requests keep their full reservation.
+    await writeFile(budgetLedgerPath, JSON.stringify(budgetLedger, null, 2))
+  }
+  const bytes = await readFile(path.join(imageRoot, c.image))
   const base64 = bytes.toString('base64')
   const started = performance.now()
   let response
@@ -105,7 +150,7 @@ for (const c of cases.slice(0, limit)) {
             generationConfig: {
               responseMimeType: 'application/json',
               responseJsonSchema: schema,
-              maxOutputTokens: 4096,
+              maxOutputTokens,
             },
           }),
           signal: AbortSignal.timeout(60000),
@@ -117,8 +162,10 @@ for (const c of cases.slice(0, limit)) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model,
-          temperature: 0,
-          max_tokens: 2048,
+          ...(budgetLedger ? { service_tier: 'default' } : {}),
+          ...(model.startsWith('gpt-4')
+            ? { temperature: 0, max_tokens: maxOutputTokens }
+            : { max_completion_tokens: maxOutputTokens, reasoning_effort: reasoningEffort }),
           messages: [
             {
               role: 'user',
@@ -140,10 +187,26 @@ for (const c of cases.slice(0, limit)) {
       })
     }
     if (!response.ok) {
+      let errorCode = null
+      let errorParam = null
+      let errorStatus = null
+      try {
+        const body = await response.json()
+        const safe = (value) =>
+          typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,80}$/.test(value) ? value : null
+        errorCode = safe(body.error?.code)
+        errorParam = safe(body.error?.param)
+        errorStatus = safe(body.error?.status)
+      } catch {
+        /* Never log raw provider errors or request headers. */
+      }
       const outcome = {
         id: c.id,
         status: 'api_error',
         httpStatus: response.status,
+        errorCode,
+        errorParam,
+        errorStatus,
         elapsedMs: performance.now() - started,
       }
       outcomes.push(outcome)
@@ -170,6 +233,8 @@ for (const c of cases.slice(0, limit)) {
             input: data.usage?.prompt_tokens ?? null,
             output: data.usage?.completion_tokens ?? null,
             total: data.usage?.total_tokens ?? null,
+            cached: data.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+            thinking: data.usage?.completion_tokens_details?.reasoning_tokens ?? 0,
           }
     let extracted = null
     try {
@@ -221,6 +286,12 @@ for (const c of cases.slice(0, limit)) {
       rawText: rawText ?? null,
     }
     outcomes.push(outcome)
+    if (budgetLedger) {
+      const settled = settle(budgetEntry, usage)
+      budgetLedger.entries[budgetLedger.entries.length - 1] = settled
+      await writeFile(budgetLedgerPath, JSON.stringify(budgetLedger, null, 2))
+      if (settled.status !== 'settled') stopReason = settled.status
+    }
     await writeFile(path.join(outputDir, `${c.id}.json`), JSON.stringify(outcome, null, 2))
     console.log(
       JSON.stringify({
@@ -240,6 +311,7 @@ for (const c of cases.slice(0, limit)) {
     stopReason = 'request_or_parse_error'
     break
   }
+  if (stopReason) break
   // Conservative Free-tier pacing; stop at quota errors instead of retrying.
   if (provider === 'gemini' && outcomes.length < Math.min(cases.length, limit))
     await new Promise((resolve) => setTimeout(resolve, 13000))
@@ -249,6 +321,14 @@ const summary = {
   provider,
   model,
   detail,
+  reasoningEffort: provider === 'openai' && !model.startsWith('gpt-4') ? reasoningEffort : null,
+  maxOutputTokens,
+  datasetSha256: createHash('sha256')
+    .update(await readFile(manifestPath))
+    .digest('hex'),
+  truthSha256: createHash('sha256')
+    .update(await readFile(truthPath))
+    .digest('hex'),
   runId,
   prompt,
   schema,
@@ -273,6 +353,7 @@ const summary = {
   ),
   stopReason,
   outcomes,
+  budgetLedger: budgetLedgerPath ?? null,
 }
 await writeFile(path.join(outputDir, 'summary.json'), JSON.stringify(summary, null, 2))
 console.log(

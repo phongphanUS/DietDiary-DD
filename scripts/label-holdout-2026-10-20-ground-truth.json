@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "reviewedOn": "2026-10-20",
+  "reviewMethod": "Assistant visual transcription before any candidate sees these new images. Exact downloaded image is the source, not catalog nutriments. Not independently double-reviewed by a human. Language metadata from the source can be mislabeled.",
+  "fields": ["basisQuantity", "basisUnit", "kcal", "proteinG", "carbsG", "fatG", "needsReview"],
+  "cases": {
+    "holdout-8935217400393-en": {
+      "values": [100, "ml", 70, 2.9, 7.4, 3.2, false],
+      "group": "8935217400393",
+      "tags": ["vi-en", "decimal-comma", "curved"]
+    },
+    "holdout-8801073114814-en": {
+      "values": [140, "g", 550, 11, 88, 17, false],
+      "group": "8801073114814",
+      "tags": ["en", "horizontal-panel", "glare", "serving"]
+    },
+    "holdout-3760311994029-en": {
+      "values": [100, "ml", 182, 2.1, 1.7, 18, false],
+      "group": "3760311994029",
+      "tags": ["fr", "linear-label", "kj-kcal", "fiber-inequality-not-core-macro"]
+    },
+    "holdout-3250391232192-fr": {
+      "values": [100, "g", 141, 2.2, 22.3, 4.1, false],
+      "group": "3250391232192",
+      "tags": ["fr", "frozen-basis", "decimal-comma"]
+    },
+    "holdout-0015000045203-en": {
+      "values": [7, "g", 25, null, 6, 0, true],
+      "group": "0015000045203",
+      "tags": ["en", "protein-less-than-one", "curved", "percent-dv-columns"],
+      "note": "Protein <1 g is not exact zero or one; exact numeric field must be null and the inequality retained in issues."
+    },
+    "holdout-8934563138165-vi": {
+      "values": [100, "g", 441, 8.3, 63.1, 16.7, false],
+      "group": "8934563138165",
+      "tags": ["fr", "mislabeled-source-language-vi", "multi-panel", "net-77g-vs-basis-100g"]
+    },
+    "holdout-8801073115378-en": {
+      "values": [null, null, 570, 15, 89, 17, true],
+      "group": "8801073115378",
+      "tags": ["en", "glare-obscures-serving-middle-digit", "abstention"],
+      "note": "Printed serving looks like 1?0 g, middle digit obscured by glare. Grader cannot verify exact quantity from this image; conservative answer requires null basis and a review warning, without consulting product metadata."
+    },
+    "holdout-9555030107614-en": {
+      "values": [100, "g", 386, 0, 97.7, 1.1, false],
+      "group": "9555030107614",
+      "tags": ["en-ms", "small-image", "two-columns", "source-kcal-not-449"]
+    }
+  }
+}
