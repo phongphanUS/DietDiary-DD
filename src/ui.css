@@ -1799,3 +1799,55 @@ button:disabled {
 .voice-status:empty {
   display: none;
 }
+.create-modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.label-scanner {
+  display: grid;
+  gap: 20px;
+}
+.label-upload {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.label-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.label-preview {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.label-review {
+  display: grid;
+  gap: 16px;
+}
+.label-review h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.label-review-fields {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+@media (max-width: 700px) {
+  .create-modes {
+    grid-template-columns: 1fr;
+  }
+  .label-upload {
+    padding: 16px;
+  }
+  .label-actions .button {
+    flex: 1 1 140px;
+  }
+}

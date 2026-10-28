@@ -6,29 +6,58 @@ import type { Food, Nutrition, Unit } from '../domain/model.ts'
 import { derivedKcal, validNutrition } from '../domain/nutrition.ts'
 import { number } from '../domain/format.ts'
 import PhotoPicker, { type PhotoChange } from './PhotoPicker.tsx'
+import { LABEL_SOURCE } from '../../supabase/functions/_shared/nutrition-label.ts'
+
+export type FoodPrefill = {
+  name: string
+  basisQuantity: number | null
+  basisUnit: Unit | null
+  servingLabel: string
+  nutrition: { [K in keyof Nutrition]: number | null }
+  description: string
+}
 
 export default function FoodEditor({
   initial,
   onSave,
   onCancel,
   confirmEstimate = false,
+  prefill,
 }: {
   initial?: Food
   onSave: (food: Food, photo?: PhotoChange) => Promise<boolean> | void
   onCancel: () => void
   confirmEstimate?: boolean
+  prefill?: FoodPrefill
 }) {
+  const labelMode = !!prefill || !!initial?.description.startsWith(LABEL_SOURCE)
   const [draftId] = useState(() => initial?.id || newId())
-  const [name, setName] = useState(initial?.name ?? '')
-  const [unit, setUnit] = useState<Unit>(initial?.basisUnit ?? 'g')
-  const [basis, setBasis] = useState(String(initial?.basisQuantity ?? 100))
-  const [serving, setServing] = useState(initial?.servingLabel ?? 'phần')
-  const [description, setDescription] = useState(initial?.description ?? '')
+  const [name, setName] = useState(prefill?.name ?? initial?.name ?? '')
+  const [unit, setUnit] = useState<Unit | ''>(
+    prefill ? (prefill.basisUnit ?? '') : (initial?.basisUnit ?? 'g'),
+  )
+  const [basis, setBasis] = useState(
+    prefill
+      ? prefill.basisQuantity === null
+        ? ''
+        : String(prefill.basisQuantity)
+      : String(initial?.basisQuantity ?? 100),
+  )
+  const [serving, setServing] = useState(prefill?.servingLabel ?? initial?.servingLabel ?? 'phần')
+  const [description, setDescription] = useState(prefill?.description ?? initial?.description ?? '')
+  const inputValue = (key: keyof Nutrition) =>
+    prefill
+      ? prefill.nutrition[key] === null
+        ? ''
+        : String(prefill.nutrition[key])
+      : initial
+        ? String(initial.nutrition[key])
+        : ''
   const [values, setValues] = useState({
-    kcal: initial ? String(initial.nutrition.kcal) : '',
-    protein: initial ? String(initial.nutrition.protein) : '',
-    carbs: initial ? String(initial.nutrition.carbs) : '',
-    fat: initial ? String(initial.nutrition.fat) : '',
+    kcal: inputValue('kcal'),
+    protein: inputValue('protein'),
+    carbs: inputValue('carbs'),
+    fat: inputValue('fat'),
   })
   const [error, setError] = useState('')
   const [photo, setPhoto] = useState<PhotoChange>()
@@ -55,6 +84,8 @@ export default function FoodEditor({
     }
     if (
       !name.trim() ||
+      !unit ||
+      (labelMode && values.kcal.trim() === '') ||
       !ready ||
       !validNutrition(nutrition) ||
       !Number.isFinite(Number(basis)) ||
@@ -125,13 +156,15 @@ export default function FoodEditor({
           <label className="field">
             <span>Đơn vị</span>
             <select
+              required
               value={unit}
               onChange={(e) => {
                 const next = e.target.value as Unit
                 setUnit(next)
-                setBasis(next === 'serving' ? '1' : '100')
+                if (!prefill) setBasis(next === 'serving' ? '1' : '100')
               }}
             >
+              {prefill && <option value="">Chọn đơn vị trên nhãn</option>}
               <option value="g">Gram (g)</option>
               <option value="ml">Mililit (ml)</option>
               <option value="serving">Khẩu phần</option>
@@ -163,17 +196,19 @@ export default function FoodEditor({
                     protein: 'Protein (g)',
                     carbs: 'Carbs (g)',
                     fat: 'Fat (g)',
-                    kcal: 'Calories (kcal, tùy chọn)',
+                    kcal: labelMode ? 'Calories (kcal)' : 'Calories (kcal, tùy chọn)',
                   }[key]
                 }
               </span>
               <input
-                required={key !== 'kcal'}
+                required={key !== 'kcal' || labelMode}
                 type="number"
                 min="0"
                 max="100000"
                 step="any"
-                placeholder={key === 'kcal' && ready ? number(calculated, 0) : '0'}
+                placeholder={
+                  prefill ? 'Chưa đọc được' : key === 'kcal' && ready ? number(calculated, 0) : '0'
+                }
                 value={values[key]}
                 onChange={(e) => setValues({ ...values, [key]: e.target.value })}
               />
@@ -183,9 +218,11 @@ export default function FoodEditor({
         <div className="inline-info">
           <Info size={16} />
           <p>
-            {ready
-              ? `Kcal tính từ macro: ${number(calculated, 0)}.`
-              : 'Nếu để trống calories, app tính từ protein, carbs và fat.'}{' '}
+            {labelMode
+              ? 'Giữ kcal trên nhãn; không tự thay bằng số tính từ macro.'
+              : ready
+                ? `Kcal tính từ macro: ${number(calculated, 0)}.`
+                : 'Nếu để trống calories, app tính từ protein, carbs và fat.'}{' '}
             {ready &&
             values.kcal.trim() !== '' &&
             Math.round(Number(values.kcal) - calculated) !== 0

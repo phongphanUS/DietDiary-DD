@@ -8,6 +8,7 @@ import { createPhotoStorage, type PhotoStorage } from './data/supabase/photos.ts
 import { createFoodDraftApi } from './data/supabase/food-draft.ts'
 import { initializeNativeAuth } from './platform/native.ts'
 import { initializeDesktopAuth } from './platform/desktop.ts'
+import { createLabelScanner } from './data/supabase/nutrition-label.ts'
 import { NATIVE_AUTH_EVENT, type NativeAuthResult } from './domain/native-auth.ts'
 const App = lazy(() => import('./App.tsx'))
 
@@ -115,6 +116,7 @@ function SignedIn({ client }: { client: SupabaseClient }) {
               photos: view.photos,
               addEntries: view.store.addEntries,
               analyzeFoodDraft: createFoodDraftApi(client),
+              scanLabel: createLabelScanner(client),
             }}
           />
         </Suspense>

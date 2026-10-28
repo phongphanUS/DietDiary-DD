@@ -46,6 +46,7 @@ import type { PhotoStorage } from './data/supabase/photos.ts'
 import { FoodPhotoStorage } from './components/food-photo-context.ts'
 import { photoDataUrl } from './data/image-file.ts'
 import type { LibraryEntryInput } from './domain/library-sentence.ts'
+import { LABEL_SOURCE } from '../supabase/functions/_shared/nutrition-label.ts'
 
 type Page = 'diary' | 'library' | 'targets' | 'create'
 type EntryAction = { food?: Food; entry?: DiaryEntry }
@@ -75,6 +76,7 @@ export type OnlineMode = {
   photos: PhotoStorage
   addEntries: (items: LibraryEntryInput[]) => Promise<AppState>
   analyzeFoodDraft: import('../supabase/functions/_shared/food-draft.ts').AnalyzeFoodDraft
+  scanLabel?: import('../supabase/functions/_shared/nutrition-label.ts').ScanLabel
 }
 
 export default function App({ online }: { online?: OnlineMode }) {
@@ -827,11 +829,13 @@ export default function App({ online }: { online?: OnlineMode }) {
                         <div className="food-card-top">
                           <FoodIcon food={food} />
                           <span className={`tag ${food.source === 'manual' ? 'neutral' : 'amber'}`}>
-                            {food.source === 'sample'
-                              ? 'Số liệu mẫu'
-                              : food.source === 'estimate-demo'
-                                ? 'Ước tính mẫu'
-                                : 'Bạn đã nhập'}
+                            {food.description.startsWith(LABEL_SOURCE)
+                              ? 'Nhãn dinh dưỡng'
+                              : food.source === 'sample'
+                                ? 'Số liệu mẫu'
+                                : food.source === 'estimate-demo'
+                                  ? 'Ước tính mẫu'
+                                  : 'Bạn đã nhập'}
                           </span>
                         </div>
                         <h2>{food.name}</h2>
@@ -906,7 +910,11 @@ export default function App({ online }: { online?: OnlineMode }) {
                 </>
               )}
               {page === 'create' && (
-                <CreateFood onSave={saveFood} onBack={() => setPage('library')} />
+                <CreateFood
+                  onSave={saveFood}
+                  onBack={() => setPage('library')}
+                  scanLabel={online?.scanLabel}
+                />
               )}
               {page === 'targets' && <Targets target={currentTarget} onSave={saveTarget} />}
             </main>

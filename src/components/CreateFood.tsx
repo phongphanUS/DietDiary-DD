@@ -1,21 +1,25 @@
 import { newId } from '../domain/id.ts'
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Info, PencilLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Info, PencilLine, Sparkles, ScanLine } from 'lucide-react'
 import type { Food } from '../domain/model.ts'
 import { eggDemo } from '../domain/nutrition.ts'
 import FoodEditor from './FoodEditor.tsx'
 import { MacroValues } from './common.tsx'
 import { number } from '../domain/format.ts'
 import type { PhotoChange } from './PhotoPicker.tsx'
+import LabelScanner from './LabelScanner.tsx'
+import type { ScanLabel } from '../../supabase/functions/_shared/nutrition-label.ts'
 
 export default function CreateFood({
   onSave,
   onBack,
+  scanLabel,
 }: {
   onSave: (food: Food, photo?: PhotoChange) => Promise<boolean> | void
   onBack: () => void
+  scanLabel?: ScanLabel
 }) {
-  const [mode, setMode] = useState<'manual' | 'unknown'>('manual')
+  const [mode, setMode] = useState<'manual' | 'unknown' | 'label'>('manual')
   const [review, setReview] = useState(false)
   const [directEdit, setDirectEdit] = useState(false)
   const [draftName, setDraftName] = useState('')
@@ -64,7 +68,7 @@ export default function CreateFood({
       </div>
       <div className="create-layout">
         <section className="panel create-main">
-          <div className="mode-choice" role="group" aria-label="Cách nhập dinh dưỡng">
+          <div className="mode-choice create-modes" role="group" aria-label="Cách nhập dinh dưỡng">
             <button
               className={mode === 'manual' ? 'selected' : ''}
               onClick={() => {
@@ -87,8 +91,22 @@ export default function CreateFood({
               <strong>Tôi chưa biết macro</strong>
               <small>Bổ sung thông tin, xem và chỉnh lại</small>
             </button>
+            <button
+              className={mode === 'label' ? 'selected' : ''}
+              aria-pressed={mode === 'label'}
+              onClick={() => {
+                setMode('label')
+                setReview(false)
+              }}
+            >
+              <ScanLine size={20} />
+              <strong>Chụp nhãn</strong>
+              <small>Đọc bảng dinh dưỡng bằng Luna</small>
+            </button>
           </div>
-          {mode === 'manual' ? (
+          {mode === 'label' ? (
+            <LabelScanner scan={scanLabel} onSave={onSave} onCancel={onBack} />
+          ) : mode === 'manual' ? (
             <FoodEditor onSave={onSave} onCancel={onBack} />
           ) : !review ? (
             <div className="estimate-form">
