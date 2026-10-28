@@ -7,6 +7,7 @@ import {
 import {
   startNativeSpeech,
   nativeSpeechError,
+  nativeSpeechDiagnostic,
   type NativeSpeechApi,
   type NativeSpeechResult,
   type NativeSpeechUpdate,
@@ -342,7 +343,7 @@ test('web listening timeout bounds capture even if device never sends speech or 
   assert.deepEqual(h.errors, ['no-speech'])
 })
 
-function systemHarness(recognize: () => Promise<NativeSpeechResult>) {
+function systemHarness(recognize: NativeSpeechApi['recognize']) {
   const results: string[] = [],
     errors: string[] = []
   let cancelled = 0
@@ -462,6 +463,9 @@ test('availability distinguishes an unavailable provider from a broken native br
     available: false,
     reason: 'unavailable',
     provider: undefined,
+    services: undefined,
+    canDownloadLanguage: false,
+    preferredServiceId: 'system',
     microphone: undefined,
   })
   assert.deepEqual(
@@ -490,6 +494,9 @@ test('availability validates bridge payload and ignores untrusted diagnostic fie
     available: true,
     reason: undefined,
     provider: undefined,
+    services: undefined,
+    canDownloadLanguage: false,
+    preferredServiceId: 'system',
     microphone: undefined,
   })
 })
@@ -635,8 +642,10 @@ test('native denial and service-specific errors are mapped without leaking raw e
     ['AUDIO', 'audio'],
     ['TIMEOUT', 'timeout'],
     ['LANGUAGE', 'language'],
+    ['LANGUAGE_MISSING', 'language-missing'],
     ['NETWORK', 'network'],
     ['NO_SPEECH', 'no-speech'],
+    ['NO_MATCH', 'no-match'],
     ['TOO_LONG', 'too-long'],
     ['__proto__', 'failed'],
   ]) {
@@ -674,4 +683,146 @@ test('native availability allows first-use permission prompt and tells user whic
   const value = await inspectSystemSpeech(async () => ({ available: true, microphone: 'prompt' }))
   assert.equal(value.microphone, 'prompt')
   assert.match(speechAvailabilityMessage(value, true), /DietDiary.*quyền Micro/)
+})
+
+test('Android service discovery accepts only bounded choices and a preferred installed service', async () => {
+  const value = await inspectSystemSpeech(async () => ({
+    available: true,
+    services: [
+      { id: 'google/ActualService', label: 'Google' },
+      { id: '', label: 'invalid' },
+      { id: 'bad', label: 10 },
+      null,
+    ],
+    preferredServiceId: 'google/ActualService',
+  }))
+  assert.deepEqual(value.services, [{ id: 'google/ActualService', label: 'Google' }])
+  assert.equal(value.preferredServiceId, 'google/ActualService')
+  const stale = await inspectSystemSpeech(async () => ({
+    available: true,
+    services: [],
+    preferredServiceId: 'removed/Service',
+  }))
+  assert.equal(stale.preferredServiceId, 'system')
+})
+
+test('native forwards explicit service selection while keeping old callers compatible', async () => {
+  let selected: unknown
+  const h = systemHarness(async (options) => {
+    selected = options
+    return { text: '150 gram gà' }
+  })
+  await flush()
+  // Legacy callers omit serviceId and still use the native preferred provider.
+  assert.equal((selected as { serviceId?: string }).serviceId, undefined)
+  const api: NativeSpeechApi = {
+    addListener: async () => ({ remove: async () => {} }),
+    recognize: async (options) => {
+      selected = options
+      return { text: 'gà' }
+    },
+    stop: async () => {},
+    cancel: async () => {},
+  }
+  startNativeSpeech(
+    api,
+    'chosen',
+    {
+      ready() {},
+      preview() {},
+      finish() {},
+      fail() {},
+      cancelled() {},
+    },
+    'google/ActualService',
+  )
+  await flush()
+  assert.deepEqual(selected, { sessionId: 'chosen', serviceId: 'google/ActualService' })
+  assert.deepEqual(h.results, ['150 gram gà'])
+})
+
+test('immediate Android failures retain diagnostic code and duration but never raw exception content', () => {
+  assert.equal(nativeSpeechError({ code: 'SERVICE_START' }), 'service-start')
+  assert.equal(nativeSpeechError({ code: 'CLIENT' }), 'service-client')
+  assert.equal(nativeSpeechError({ code: 'SERVER' }), 'service-server')
+  assert.equal(
+    nativeSpeechDiagnostic({
+      message: 'secret/raw exception',
+      data: { androidCode: 5, elapsedMs: 400, stage: 'starting', transcript: 'private food' },
+    }),
+    'Android 5 · 400 ms · Chưa sẵn sàng',
+  )
+  assert.equal(
+    nativeSpeechDiagnostic({ data: { androidCode: '5', elapsedMs: NaN, stage: '__proto__' } }),
+    '',
+  )
+  assert.equal(
+    nativeSpeechDiagnostic({
+      data: { androidCode: -1, elapsedMs: 9999999, stage: 'secret/token' },
+    }),
+    '',
+  )
+  assert.equal(nativeSpeechDiagnostic(null), '')
+})
+
+test('native service failure emits diagnostics before terminal cleanup and keeps input untouched', async () => {
+  const observed: string[] = []
+  let removed = 0
+  startNativeSpeech(
+    {
+      addListener: async () => ({
+        remove: async () => {
+          removed++
+        },
+      }),
+      recognize: async () => {
+        throw { code: 'SERVER', data: { androidCode: 4, elapsedMs: 390, stage: 'starting' } }
+      },
+      stop: async () => {},
+      cancel: async () => {},
+    },
+    'failed-service',
+    {
+      ready() {},
+      preview() {},
+      finish() {
+        assert.fail('No transcript must be added')
+      },
+      cancelled() {},
+      diagnostic: (value) => observed.push(value),
+      fail: (value) => observed.push(value),
+    },
+  )
+  await flush()
+  assert.deepEqual(observed, ['Android 4 · 390 ms · Chưa sẵn sàng', 'service-server'])
+  assert.equal(removed, 1)
+})
+
+test('cancelled sessions suppress late diagnostics as well as late transcripts', async () => {
+  let events!: SpeechEvents
+  const diagnostics: string[] = []
+  const session = createSpeechSession(
+    (next) => {
+      events = next
+      return { stop() {}, cancel() {} }
+    },
+    {
+      phase() {},
+      preview() {},
+      finish() {
+        assert.fail('late transcript')
+      },
+      fail() {
+        assert.fail('late error')
+      },
+      diagnostic: (value) => diagnostics.push(value),
+    },
+  )
+  await session.start()
+  events.diagnostic?.('Android 5 · 400 ms')
+  session.cancel()
+  events.diagnostic?.('late diagnostics')
+  events.finish('late text')
+  events.fail('service-start')
+  assert.deepEqual(diagnostics, ['Android 5 · 400 ms'])
 })

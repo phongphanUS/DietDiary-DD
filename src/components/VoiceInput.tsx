@@ -6,6 +6,7 @@ import {
   speechAvailable,
   openSpeechSettings,
   startSpeech,
+  prepareSpeechLanguage,
 } from '../platform/speech.ts'
 import {
   speechAvailabilityMessage,
@@ -29,6 +30,12 @@ export default function VoiceInput({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [help, setHelp] = useState(false)
+  const [serviceId, setServiceId] = useState('system')
+  const serviceRef = useRef('system')
+  const [diagnostic, setDiagnostic] = useState('')
+  const [needsLanguage, setNeedsLanguage] = useState(false)
+  const [preparingLanguage, setPreparingLanguage] = useState(false)
+  const languageSetup = useRef<ReturnType<typeof prepareSpeechLanguage> | null>(null)
   const alive = useRef(true)
   const handlers = useRef({ onTranscript, onActiveChange })
   useEffect(() => {
@@ -38,7 +45,7 @@ export default function VoiceInput({
   useEffect(() => {
     let mounted = true
     alive.current = true
-    session.current = createSpeechSession(startSpeech, {
+    session.current = createSpeechSession((events) => startSpeech(events, serviceRef.current), {
       phase(value) {
         if (!mounted) return
         setPhase(value)
@@ -67,10 +74,14 @@ export default function VoiceInput({
       fail(code) {
         if (mounted) {
           setError(speechErrors[code])
+          setNeedsLanguage(code === 'language-missing')
           if (code === 'permission' && nativeVoice)
             setAvailability((current) => (current ? { ...current, microphone: 'denied' } : current))
           setHelp(true)
         }
+      },
+      diagnostic(value) {
+        if (mounted) setDiagnostic(value)
       },
       cancelled() {
         if (!mounted) return
@@ -79,7 +90,12 @@ export default function VoiceInput({
       },
     })
     void speechAvailable().then((value) => {
-      if (mounted) setAvailability(value)
+      if (mounted) {
+        setAvailability(value)
+        const preferred = value.preferredServiceId ?? 'system'
+        serviceRef.current = preferred
+        setServiceId(preferred)
+      }
     })
     const cancelHidden = () => {
       if (document.hidden && !nativeVoice) session.current?.cancel()
@@ -89,12 +105,17 @@ export default function VoiceInput({
       mounted = false
       alive.current = false
       session.current?.cancel()
+      languageSetup.current?.detach()
+      languageSetup.current = null
       document.removeEventListener('visibilitychange', cancelHidden)
       handlers.current.onActiveChange(false)
     }
   }, [])
   useEffect(() => {
-    if (!active || disabled) session.current?.cancel()
+    if (!active || disabled) {
+      session.current?.cancel()
+      languageSetup.current?.detach()
+    }
   }, [active, disabled])
   const listening = phase !== 'idle'
   const availabilityMessage = availability
@@ -105,8 +126,46 @@ export default function VoiceInput({
     const value = await speechAvailable()
     if (!alive.current) return
     setAvailability(value)
+    if (
+      serviceRef.current !== 'system' &&
+      !value.services?.some((item) => item.id === serviceRef.current)
+    ) {
+      serviceRef.current = value.preferredServiceId ?? 'system'
+      setServiceId(serviceRef.current)
+    }
     setError('')
+    setDiagnostic('')
     setNotice(value.available ? 'Đã kiểm tra dịch vụ. Bấm Nhập bằng giọng nói để thử.' : '')
+  }
+  function downloadVietnamese() {
+    if (disabled || !active || listening || preparingLanguage || languageSetup.current) return
+    setPreparingLanguage(true)
+    setNotice('Đang yêu cầu dịch vụ chuẩn bị tiếng Việt…')
+    setError('')
+    setDiagnostic('')
+    languageSetup.current = prepareSpeechLanguage(serviceRef.current, {
+      finish(status) {
+        languageSetup.current = null
+        if (!alive.current) return
+        setPreparingLanguage(false)
+        setNeedsLanguage(status !== 'ready')
+        setNotice(
+          status === 'ready'
+            ? 'Tiếng Việt đã sẵn sàng. Bấm Nhập bằng giọng nói để thử.'
+            : status === 'scheduled'
+              ? 'Dịch vụ đã lên lịch tải tiếng Việt. Chờ tải xong rồi bấm micro để thử.'
+              : 'Đã ngừng chờ thiết lập. Dịch vụ có thể tiếp tục tải dữ liệu trong nền.',
+        )
+      },
+      fail(message, detail) {
+        languageSetup.current = null
+        if (!alive.current) return
+        setPreparingLanguage(false)
+        setNotice('')
+        setError(message)
+        setDiagnostic(detail)
+      },
+    })
   }
   return (
     <div className="voice-input">
@@ -114,9 +173,11 @@ export default function VoiceInput({
         <button
           type="button"
           className="button secondary"
-          disabled={disabled || !active || listening || availability === null}
+          disabled={disabled || !active || listening || preparingLanguage || availability === null}
           onClick={() => {
             setError('')
+            setDiagnostic('')
+            setPreview('')
             setNotice('')
             if (!availability?.available) {
               setError(availabilityMessage)
@@ -165,8 +226,61 @@ export default function VoiceInput({
             ? availabilityMessage
             : 'Nhận tiếng Việt. Dịch vụ hệ thống/trình duyệt có thể gửi âm thanh lên máy chủ; DietDiary chỉ nhận chữ.'}
       </p>
-      {availability?.provider && <p className="field-help">Dịch vụ: {availability.provider}</p>}
+      {nativeVoice && availability?.services && availability.services.length > 0 ? (
+        <label className="field">
+          <span>Dịch vụ nhận giọng nói</span>
+          <select
+            value={serviceId}
+            disabled={disabled || !active || listening || preparingLanguage}
+            onChange={(event) => {
+              serviceRef.current = event.target.value
+              setServiceId(event.target.value)
+              setError('')
+              setDiagnostic('')
+              setPreview('')
+              setNeedsLanguage(false)
+              setNotice('Bấm Nhập bằng giọng nói để dùng dịch vụ đã chọn.')
+            }}
+          >
+            <option value="system">Mặc định của Android</option>
+            {availability.services.map((service) => (
+              <option key={service.id} value={service.id}>
+                {service.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        availability?.provider && <p className="field-help">Dịch vụ: {availability.provider}</p>
+      )}
       {preview && <p className="voice-preview">{preview}</p>}
+      {nativeVoice && needsLanguage && availability?.canDownloadLanguage && (
+        <>
+          <p className="field-help">
+            Dịch vụ sẽ tải dữ liệu tiếng Việt qua mạng khi bạn bấm nút. Dữ liệu do dịch vụ giọng nói
+            quản lý.
+          </p>
+          <div className="voice-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={disabled || !active || listening || preparingLanguage}
+              onClick={downloadVietnamese}
+            >
+              {preparingLanguage ? 'Đang chuẩn bị tiếng Việt…' : 'Tải dữ liệu tiếng Việt'}
+            </button>
+            {preparingLanguage && (
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => languageSetup.current?.detach()}
+              >
+                Ngừng chờ
+              </button>
+            )}
+          </div>
+        </>
+      )}
       <p className="field-help voice-status" role="status" aria-atomic="true">
         {listening
           ? phase === 'stopping'
@@ -183,6 +297,7 @@ export default function VoiceInput({
           {error}
         </p>
       )}
+      {error && diagnostic && <p className="field-help">Chi tiết lỗi: {diagnostic}</p>}
       {!listening &&
         (help || availability?.available === false || availability?.microphone === 'denied') && (
           <div className="voice-actions">
@@ -190,7 +305,7 @@ export default function VoiceInput({
               <button
                 type="button"
                 className="button secondary"
-                disabled={disabled || !active}
+                disabled={disabled || !active || preparingLanguage}
                 onClick={() => {
                   void openSpeechSettings().catch(() => {
                     if (alive.current)
@@ -206,7 +321,7 @@ export default function VoiceInput({
             <button
               type="button"
               className="button secondary"
-              disabled={disabled || !active || availability === null}
+              disabled={disabled || !active || preparingLanguage || availability === null}
               onClick={() => void checkAgain()}
             >
               Kiểm tra lại

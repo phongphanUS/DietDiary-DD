@@ -1781,6 +1781,14 @@ button:disabled {
 .voice-input p {
   margin: 0;
 }
+.voice-input .field,
+.voice-input select {
+  min-width: 0;
+  max-width: 100%;
+}
+.voice-input select {
+  width: 100%;
+}
 .voice-preview {
   padding: 12px;
   background: var(--surface-raised);

@@ -3,6 +3,7 @@ export type SpeechError =
   | 'permission'
   | 'network'
   | 'no-speech'
+  | 'no-match'
   | 'busy'
   | 'too-long'
   | 'failed'
@@ -10,6 +11,10 @@ export type SpeechError =
   | 'audio'
   | 'timeout'
   | 'language'
+  | 'language-missing'
+  | 'service-start'
+  | 'service-client'
+  | 'service-server'
 
 export const speechErrors: Record<SpeechError, string> = {
   unsupported: 'Thiết bị hoặc trình duyệt chưa hỗ trợ nhận giọng nói. Bạn vẫn có thể nhập chữ.',
@@ -17,6 +22,7 @@ export const speechErrors: Record<SpeechError, string> = {
     'Chưa có quyền micro. Cho phép trong cài đặt trình duyệt hoặc dịch vụ giọng nói rồi thử lại.',
   network: 'Không kết nối được dịch vụ nhận giọng nói. Nội dung đang nhập vẫn được giữ.',
   'no-speech': 'Chưa nhận được lời nói. Bấm micro để thử lại.',
+  'no-match': 'Dịch vụ chưa nhận diện được câu vừa nói. Bạn có thể thử lại hoặc nhập chữ.',
   busy: 'Dịch vụ giọng nói đang bận. Thử lại sau.',
   'too-long': 'Câu nhận được vượt giới hạn 2.000 ký tự. Hãy chia thành câu ngắn hơn.',
   failed: 'Chưa nhận được giọng nói. Bạn có thể thử lại hoặc nhập chữ.',
@@ -26,6 +32,13 @@ export const speechErrors: Record<SpeechError, string> = {
   timeout: 'Dịch vụ giọng nói không phản hồi kịp. Đã kết thúc lượt nghe; bạn có thể thử lại.',
   language:
     'Dịch vụ giọng nói trên máy chưa hỗ trợ tiếng Việt. Kiểm tra ngôn ngữ/dịch vụ trong cài đặt Android.',
+  'language-missing':
+    'Dữ liệu tiếng Việt của dịch vụ giọng nói chưa sẵn sàng. Tải dữ liệu tiếng Việt rồi thử lại.',
+  'service-start':
+    'Dịch vụ giọng nói dừng trước khi micro sẵn sàng. Chọn dịch vụ khác bên dưới nếu có rồi thử lại.',
+  'service-client': 'Android đã ngắt lượt nhận giọng nói. Thử lại hoặc chọn dịch vụ khác bên dưới.',
+  'service-server':
+    'Máy chủ của dịch vụ giọng nói báo lỗi. Thử lại sau hoặc chọn dịch vụ khác bên dưới.',
 }
 
 export function appendSpeech(current: string, transcript: unknown): string {
@@ -44,6 +57,7 @@ export type SpeechEvents = {
   fail: (error: SpeechError) => void
   cancelled: () => void
   ending?: () => void
+  diagnostic?: (value: string) => void
 }
 export type SpeechCapture = { stop: () => void; cancel: () => void }
 export type StartSpeech = (events: SpeechEvents) => Promise<SpeechCapture> | SpeechCapture
@@ -58,6 +72,7 @@ export function createSpeechSession(
     finish: (text: string) => void
     fail: (error: SpeechError) => void
     cancelled?: () => void
+    diagnostic?: (value: string) => void
   },
 ) {
   let active: object | null = null
@@ -94,6 +109,9 @@ export function createSpeechSession(
             if (active !== token) return
             stopping = true
             callbacks.phase('stopping')
+          },
+          diagnostic: (value) => {
+            if (active === token) callbacks.diagnostic?.(value)
           },
         })
         if (active !== token) next.cancel()

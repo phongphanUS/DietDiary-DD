@@ -5,10 +5,17 @@ import { startNativeSpeech, type NativeSpeechApi } from './system-speech.ts'
 import { newId } from '../domain/id.ts'
 import { speechErrors } from '../domain/speech-input.ts'
 import { inspectSystemSpeech, type SpeechAvailability } from '../domain/speech-availability.ts'
+import { startLanguageSetup, type NativeLanguageApi } from './speech-language.ts'
 
-interface NativeSpeech extends NativeSpeechApi {
+interface NativeSpeech extends NativeSpeechApi, NativeLanguageApi {
   available(): Promise<unknown>
   openSettings(): Promise<void>
+}
+export function prepareSpeechLanguage(
+  serviceId: string,
+  events: Parameters<typeof startLanguageSetup>[3],
+) {
+  return startLanguageSetup(nativeSpeech, newId(), serviceId, events)
 }
 const nativeSpeech = registerPlugin<NativeSpeech>('DietDiarySpeech')
 export const nativeVoice = Capacitor.getPlatform() === 'android'
@@ -30,12 +37,12 @@ export async function openSpeechSettings(): Promise<void> {
   if (!nativeVoice) throw new Error(speechErrors.unsupported)
   await nativeSpeech.openSettings()
 }
-export function startSpeech(events: SpeechEvents): SpeechCapture {
+export function startSpeech(events: SpeechEvents, serviceId?: string): SpeechCapture {
   if (!nativeVoice) {
     const Recognition = webRecognition()
     if (Recognition) return startWebSpeech(Recognition, events)
     events.fail('unsupported')
     return { stop() {}, cancel() {} }
   }
-  return startNativeSpeech(nativeSpeech, newId(), events)
+  return startNativeSpeech(nativeSpeech, newId(), events, serviceId)
 }
