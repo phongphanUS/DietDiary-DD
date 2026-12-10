@@ -21,7 +21,7 @@ export default tseslint.config(
       '*.cjs',
       '*.ts',
       'desktop/**/*.cjs',
-      'scripts/**/*.mjs',
+      'scripts/**/*.{mjs,ts}',
       'scripts/**/*.cjs',
       'tests/**/*.ts',
     ],

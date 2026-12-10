@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import { parseAiDebugEntry } from './src/domain/ai-debug.ts'
+import { parseAiDebugEntry } from '../../src/domain/ai-debug.ts'
 
 export const aiDebugPath = '/__dev/ai-debug'
 const maxBody = 256 * 1024

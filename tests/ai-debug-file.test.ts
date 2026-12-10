@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer as createViteServer } from 'vite'
 import test, { type TestContext } from 'node:test'
-import { aiDebugPath, aiDebugPlugin, createAiDebugMiddleware } from '../ai-debug-server.ts'
+import { aiDebugPath, aiDebugPlugin, createAiDebugMiddleware } from '../scripts/dev/ai-debug-server.ts'
 import { createAiDebugEntry, parseAiDebugEntry } from '../src/domain/ai-debug.ts'
 
 function entry() {

@@ -19,7 +19,7 @@ Tested with Node.js 22.21.0 and npm 10.9.4. Dependency versions are recorded in 
 
 ```powershell
 npm.cmd ci
-Copy-Item .env.example .env.local
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`, then start the development server:
@@ -76,6 +76,7 @@ android/               Capacitor project and SpeechRecognizer integration
 desktop/               Electron main/preload, protocol, and security
 scripts/
   label-evaluation/    Label benchmarks, local OCR, reports, and answer keys
+  dev/                 Vite-only debugging tools
   ...                  Android/Windows builds and the test runner
 tests/                 Node test runner and PostgreSQL WASM (PGlite)
 docs/                  Setup, decisions, validation, and reports

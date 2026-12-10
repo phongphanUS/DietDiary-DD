@@ -5,6 +5,7 @@ Run commands from the repository root. Existing npm command names are unchanged.
 | Area | Files | Main command |
 | --- | --- | --- |
 | Tests | `run-tests.mjs` | `npm.cmd test` |
+| Development | `dev/ai-debug-server.ts` | `npm.cmd run dev` |
 | Android | `build-android.ps1` | `npm.cmd run android:apk` |
 | Windows | `build-windows.ps1`, `prepare-windows.mjs`, `verify-windows.mjs` | `npm.cmd run windows:exe` |
 | Windows launch/smoke | `run-windows.mjs`, `smoke-windows.cjs` | `npm.cmd run windows:run`, `npm.cmd run test:windows:smoke` |
