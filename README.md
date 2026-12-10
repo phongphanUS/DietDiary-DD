@@ -1,96 +1,63 @@
 # DietDiary
 
-A personal food diary with a Vietnamese interface. Save foods to your library, log portions, and track daily calories, protein, carbs, and fat. Each Google account has its own private data.
+DietDiary is a personal nutrition diary for Windows, Android, and the web. It has a Vietnamese interface and tracks daily calories, protein, carbohydrates, and fat. A shared React and TypeScript frontend runs in Electron on Windows and Capacitor on Android.
 
-Built with React, TypeScript, and Vite. Supabase handles authentication, PostgreSQL, private images, and Edge Functions. The same frontend ships on Android through Capacitor and on Windows through Electron.
+[Engineering case study](docs/engineering-case-study.md) · [Documentation](docs/README.md) · [Windows setup](docs/windows-personal.md)
 
-## Features
+![DietDiary diary with sample meals and daily nutrition targets](docs/media/dietdiary-demo.jpg)
 
-- Daily food diary with editable entries and portions in grams, milliliters, or servings. Entries keep a snapshot of the food name and nutrition, even after the library item changes.
-- Private food library with manual entry, search, editing, archiving, and optional photos.
-- Calorie and macro targets with effective dates. Enter targets directly or calculate TDEE, review the suggestion, and confirm.
-- Natural language drafts through Gemini Free. Library matches use your saved nutrition values; new foods currently support preview only.
-- Nutrition label scanning through Luna. Capture, select, paste, or drop an image, then review and edit the draft before saving. App-wide limits are 20 attempts per day and 600 per month, including failed processing attempts.
-- Vietnamese voice input on Android and supported browsers. Transcripts remain editable and are never automatically submitted or saved. Voice input is not yet available in the Windows app.
+## Try the demo
 
-## Getting started
-
-Tested with Node.js 22.21.0 and npm 10.9.4. Dependency versions are recorded in `package-lock.json`.
+With Node.js 24 and npm installed, run:
 
 ```powershell
 npm.cmd ci
-if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
-```
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`, then start the development server:
-
-```powershell
 npm.cmd run dev
 ```
 
-Open the URL printed by Vite. The server binds to `127.0.0.1` by default; a phone cannot reach the laptop through its own localhost. On other shells, use `npm` instead of `npm.cmd`.
+Open the Vite URL with `/?demo=1` appended. The demo uses sample data, saves changes in the current browser, and needs no account or API keys. Try the diary, direct entry, food library, shared nutrition search, and targets. On other shells use `npm` in place of `npm.cmd`.
 
-Open `/?demo=1` for an isolated demo backed by localStorage, without signing in. The main `/` route uses Supabase and reports missing configuration rather than falling back to localStorage. New accounts start with an empty library.
+## Windows features
 
-## Backend setup
+| Feature | What you can do |
+| --- | --- |
+| Diary and portions | Log a food from your library, enter calories and macros directly, or use a catalog result. Edit quantities in grams, milliliters, or saved servings. Entries retain the original name and nutrition as a snapshot. |
+| Private library | Save, search, edit, and archive foods. Include an optional photo and define multiple serving sizes for a food. |
+| Nutrition lookup | Search the shared USDA catalog, browse paginated results, and log a food or copy it to your library. The production catalog has 1,005 published USDA records. A separate private catalog is available to the authorized owner account. |
+| Nutrition targets | Enter calories and macros manually or use the TDEE calculator. Review the suggestions and set an effective date. |
+| AI-assisted entry | Turn Vietnamese text into an editable draft through Gemini. Confirm library matches before logging them. New-food estimates support preview. |
+| Nutrition labels | Select, paste, or drop a label image and edit the extracted values before saving. The hosted scanner counts failed attempts toward its limits of 20 per day and 600 per month. |
+| Online accounts | Sign in with Google in the system browser. Windows, Android, and web share the same account data. Refresh to pick up changes from another device. |
 
-See the setup guides for [Supabase](docs/supabase-setup.md), [Gemini](docs/gemini-setup.md), and [Luna label scanning](docs/nutrition-label-implementation.md). AI API keys, Google secrets, and service-role keys belong on the backend. Never place them in `VITE_` variables or commit them.
+The installed Windows version checked on December 10, 2026 was **0.1.10**. Windows microphone input is unavailable. Android and supported browsers offer Vietnamese voice input. The signed updater is implemented, with release hosting and end-to-end update delivery still pending.
 
-The legacy migration history has not been fully baselined, and filename order is not the correct initialization order. Read the setup guide before creating a backend. Do not run `db push` or `db reset` against the existing project without resolving its migration history.
+## Code map
 
-Data is stored online in Supabase. Use the refresh button to load changes from another device; realtime updates and offline sync are not implemented. Failed saves preserve form input, concurrent edits report conflicts, and private images require an authenticated session.
+| Path | Responsibility |
+| --- | --- |
+| [`src/domain/`](src/domain) | Nutrition calculations, serving conversion, targets, date handling, and validation |
+| [`src/components/`](src/components) | Diary forms, food editor, AI drafts, and catalog UI |
+| [`src/data/`](src/data) | Supabase repositories, private photos, and isolated demo storage |
+| [`desktop/`](desktop) · [`android/`](android) | Native packaging, Google sign-in bridges, and platform integrations |
+| [`supabase/`](supabase) | PostgreSQL migrations and server-side AI handlers |
+| [`tests/`](tests) · [`scripts/`](scripts) | Automated tests, manual QA fixtures, and build tooling |
 
-## Development commands
+## Build and validation
 
 | Command | Purpose |
 | --- | --- |
-| `npm.cmd run typecheck` | Check TypeScript types |
+| `npm.cmd run build` | Type-check and build the production web assets |
 | `npm.cmd run lint` | Run ESLint |
-| `npm.cmd test` | Run the core suite and AI audit with a combined result |
-| `npm.cmd run test:core` | Run the core suite only |
-| `npm.cmd run test:ai-audit` | Run the AI audit only |
-| `npm.cmd run build` | Build the web app into `dist/` |
-| `npm.cmd run preview` | Serve the production build on loopback |
-| `npm.cmd run format` | Format source files |
-| `npm.cmd run android:apk` | Build a personal APK into `artifacts/android/` |
-| `npm.cmd run windows:exe` | Build a Windows x64 installer into `artifacts/windows/` |
-| `npm.cmd run test:windows` | Run code and mock tests for Electron security and OAuth |
-| `npm.cmd run test:windows:smoke` | Check startup of an existing Windows build with an empty profile |
+| `npm.cmd run test:core` | Run the application, domain, and database tests |
+| `npm.cmd test` | Run the core tests and AI edge-case audit |
+| `npm.cmd run windows:exe` | Build and verify the Windows x64 NSIS installer |
+| `npm.cmd run test:windows:smoke` | Run a startup and demo smoke test in an isolated Electron profile |
+| `npm.cmd run android:apk` | Build the Android APK |
 
-Validation on **2026-10-28**: **236/236** core tests pass. The AI audit passes **238/251**, with **13 known failures**. The combined result is **474/487**, and `npm.cmd test` exits with code **1**. See the [AI audit](docs/ai-edge-case-audit.md) for details; the audit remains part of the full test command.
+On December 10, 2026, the build and lint passed. A clean checkout passed **252/252 core tests** and **234/247 AI audit cases**. The full test command returns exit code 1 for the 13 known audit failures. The audit can also replay optional, local-only debug traces. See the [AI audit report](docs/ai-edge-case-audit.md) and [build script guide](scripts/README.md).
 
-Android builds require Java 21 and SDK 36; see the [Android guide](docs/android-personal.md). Keep the signing keystore separately so updates can replace an installed APK. Windows requirements are covered in the [Windows guide](docs/windows-personal.md). Installers include the frontend and do not require Vite, but authentication, data access, and AI still need a network connection. Automatic updates and store distribution are not implemented.
+## Online setup
 
-## Project structure
+Copy [`.env.example`](.env.example) to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The default route uses the configured Supabase project. Google and AI provider secrets belong in server-side configuration.
 
-```text
-src/
-  components/          Forms, drafts, and UI components
-  domain/              Nutrition, dates, targets, and validation
-  data/                Online repositories, images, and demo storage
-  platform/            OAuth, speech, and Android/Windows bridges
-supabase/
-  functions/           AI endpoints and shared backend logic
-  migrations/          Schema, RLS, and RPC functions
-android/               Capacitor project and SpeechRecognizer integration
-desktop/               Electron main/preload, protocol, and security
-scripts/
-  label-evaluation/    Label benchmarks, local OCR, reports, and answer keys
-  dev/                 Vite-only debugging tools
-  ...                  Android/Windows builds and the test runner
-tests/                 Node test runner and PostgreSQL WASM (PGlite)
-docs/                  Setup, decisions, validation, and reports
-design-system/         Interface guidelines
-```
-
-`src/Root.tsx` handles authentication and initial data loading. `src/App.tsx` connects screens to diary and library operations. `src/ui.css` loads after `src/styles.css` and defines the interface tokens.
-
-[Documentation index](docs/README.md) · [Product brief](brief.md) · [Working guidelines](AGENTS.md) · [Script guide](scripts/README.md)
-
-## Current limitations
-
-Most authentication, AI, and database tests use mocks or PGlite. They do not replace checks against live services or real devices. Confirmed live checks include adding foods and diary entries, one successful speech transcription on an iQOO Neo 10, and three Luna scans processed by the backend. Full CRUD across two accounts/devices, scan accuracy, camera/UI behavior, and saving a scanned food still need broader validation.
-
-During Vite development, AI debug output is written to `artifacts/ai-debug.jsonl` on the development machine. This logging is disabled in production builds and preview mode. Logs, private images, account data, `.env.local`, signing keys, dependencies, SDKs, and installers are excluded from Git. Local files in `artifacts/` stay on the development machine.
-
-Label evaluation tools live separately in [scripts/label-evaluation](scripts/label-evaluation/README.md). Every new paid API benchmark needs an explicitly approved batch budget; the label scanner's operating cost limit does not authorize benchmark spending.
+Follow the [Supabase setup guide](docs/supabase-setup.md) for Google sign-in and the legacy migration order. See the [Windows build guide](docs/windows-personal.md) and [Android build guide](docs/android-personal.md) for packaging prerequisites. On the web, the [manual QA guide](tests/manual/README.md) documents how to exercise the catalog with sample data.

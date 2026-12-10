@@ -1,9 +1,10 @@
 # DietDiary documentation
 
-Updated: 2026-10-28. For current behavior, see the main README and implementation guides. Dated reports describe their specific evaluation runs, not acceptance of the entire application. Detailed product notes and historical reports are maintained in Vietnamese.
+For current behavior, see the main README and implementation guides. Dated reports describe their specific evaluation runs, not acceptance of the entire application. Detailed product notes and historical reports are maintained in Vietnamese.
 
 ## Product and architecture
 
+- [Engineering case study](engineering-case-study.md).
 - [Product brief](../brief.md) and [working guidelines](../AGENTS.md).
 - [Architecture](architecture.md), [data model](data-model.md), and [nutrition rules](nutrition.md).
 - [Key decisions](decisions.md).
@@ -13,12 +14,17 @@ Updated: 2026-10-28. For current behavior, see the main README and implementatio
 
 - [Supabase, Google sign-in, and migrations](supabase-setup.md).
 - [Gemini and local debugging](gemini-setup.md).
+- [Nutrition catalog, sources, and search](nutrition-catalog.md).
 - [Natural language input: implementation status](natural-language-implementation.md).
 - [Library photos](food-images.md), [voice input](voice-input.md), and [Luna label scanning](nutrition-label-implementation.md).
 - [Personal Android build](android-personal.md) and [personal Windows build](windows-personal.md).
 - [Build, test, and evaluation scripts](../scripts/README.md).
+- [Serving sizes and desktop/Android updates](updates-and-servings.md).
 
 ## Validation and open issues
+
+- [Manual catalog QA with sample data](../tests/manual/README.md).
+- [Direct-entry and catalog validation handoff](../openspec/changes/DIETDIARY-APPLY-HANDOFF.md).
 
 - [AI audit: 13 known failures](ai-edge-case-audit.md) and [planned live model corpus](ai-language-corpus.md).
 - [Online validation](online-validation.md), [Supabase connection checks](supabase-connection-check.md), and [security review](security-review.md).
