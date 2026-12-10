@@ -1,4 +1,10 @@
-# Android cá nhân — DietDiary 0.1.7
+# Android cá nhân — DietDiary
+
+Ngày 2026-12-07 đã cài đè Android 0.1.10 lên 0.1.11/versionCode12 có **Tra cứu riêng** trên iQOO Neo10 sau khi chủ dự án mở khóa. ADB trả thành công, đọc lại đúng phiên bản và khởi chạy DietDiary. Chữ ký APK v2 và chứng thư ký khớp bản trước. Điện thoại khóa lại trước khi xác nhận mục riêng. APK tại `artifacts/android/DietDiary-0.1.11.apk`.
+
+Cập nhật 2026-12-07. Android 0.1.10/versionCode11 tinh giản nhãn, làm đều ô ảnh món và chừa khoảng cách cho các nút Tra cứu. Đã xác minh APK dùng Supabase chính, khớp build giao diện và có cùng chứng thư ký với 0.1.9. Sau khi chủ dự án chấp thuận trên iQOO Neo10, đã cài đè qua USB, đọc lại đúng phiên bản và mở DietDiary thành công. Bản 0.1.9 trước đó bổ sung Ghi trực tiếp và Tra cứu. Xem [bàn giao](../openspec/changes/DIETDIARY-APPLY-HANDOFF.md).
+
+Cập nhật 2026-11-12: mã nguồn 0.1.8/versionCode9 có khẩu phần và updater APK native có chữ ký. Chủ dự án đã build APK 0.1.8 thành công trong terminal thường; v2 signature verify đạt, agent đối chiếu SHA256 khớp log. Chưa thử cài đè/Google login/updater thật. Nguồn tải public chưa được chấp thuận/tạo hoặc phát hành. Xem [chi tiết](updates-and-servings.md). Các bản cài kiểm chứng bên dưới là lịch sử.
 
 Cập nhật 2026-10-27. APK dùng cá nhân, chưa sửa các lỗi AI đã audit và chưa phát hành Google Play/App Store.
 
@@ -7,7 +13,7 @@ Bản 0.1.7 (versionCode 8) bổ sung tab Chụp nhãn Luna. APK: artifacts/andr
 ## Kiến trúc
 
 - Capacitor core/android/CLI 8.5.3, App 8.1.2, Browser 8.0.5; giữ React/Vite/domain/repository/Supabase hiện có.
-- Application ID com.dietdiary.app, tên DietDiary, versionName 0.1.6, versionCode 7. WebDir dist; không server.url hay IP laptop. 0.1.0 là APK đầu tiên; 0.1.1 bổ sung hộp thoại giọng nói ngoài; 0.1.2 chuyển SpeechRecognizer trong app. 0.1.3 tìm dịch vụ đã cài, ưu tiên Google nếu có, cho đổi dịch vụ và hiện mã lỗi/thời gian/stage sau báo lỗi dừng khoảng 0,4 giây. 0.1.4 ưu tiên gói Google Speech mới và thêm bước tải dữ liệu tiếng Việt do người dùng bấm khi gặp mã 13. 0.1.5 thêm chẩn đoán debug riêng và trạng thái tải cạnh nút; 0.1.6 truyền while-in-use capability từ Activity tới Google service đang dùng; đã xác nhận nhận chữ trên iQOO Neo 10 và phiên thu hết silenced ngày 2026-10-19. Giữ các lỗi AI audit.
+- Application ID com.dietdiary.app, tên DietDiary, versionName 0.1.10, versionCode 11. WebDir dist; không server.url hay IP laptop. 0.1.0 là APK đầu tiên; 0.1.1 bổ sung hộp thoại giọng nói ngoài; 0.1.2 chuyển SpeechRecognizer trong app. 0.1.3 tìm dịch vụ đã cài, ưu tiên Google nếu có, cho đổi dịch vụ và hiện mã lỗi/thời gian/stage sau báo lỗi dừng khoảng 0,4 giây. 0.1.4 ưu tiên gói Google Speech mới và thêm bước tải dữ liệu tiếng Việt do người dùng bấm khi gặp mã 13. 0.1.5 thêm chẩn đoán debug riêng và trạng thái tải cạnh nút; 0.1.6 truyền while-in-use capability từ Activity tới Google service đang dùng; đã xác nhận nhận chữ trên iQOO Neo 10 và phiên thu hết silenced ngày 2026-10-19. Giữ các lỗi AI audit.
 - Android minSdk 24, compile/target 36; Java 21, Gradle 9.1.0 (SHA256 distribution được pin), Android Gradle Plugin 8.13.0.
 - Gradle template 8.14.3 gặp AccessDeniedException khi đổi tên cache trên Windows. Đã chuyển 9.1.0 theo xác nhận sửa của maintainer: https://github.com/gradle/gradle/issues/38921. Không tắt antivirus hoặc đổi chính sách bảo vệ máy.
 - Web assets nằm trong APK; mở giao diện không cần Vite/laptop. Đăng nhập, thư viện/nhật ký/ảnh và Gemini vẫn cần mạng; chưa thêm offline sync.

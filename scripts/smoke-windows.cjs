@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
     let ready
     for (let i = 0; i < 100; i++) {
       ready = await win.webContents.executeJavaScript(`({
-        login: document.body.innerText.includes('Đăng nhập DietDiary'),
+        login: document.querySelector('.auth-card h1')?.textContent === 'Nhật ký ăn uống',
         secure: isSecureContext,
         desktop: window.dietdiaryDesktop?.platform,
         node: typeof window.require,
@@ -56,7 +56,18 @@ app.whenReady().then(async () => {
     assert.equal(ready.secure, true)
     assert.equal(ready.desktop, 'windows')
     assert.equal(ready.node, 'undefined')
-    assert.deepEqual(ready.bridge, ['onAuthCallback', 'openGoogleLogin', 'platform'])
+    assert.deepEqual(ready.bridge, [
+      'checkUpdate',
+      'downloadUpdate',
+      'installUpdate',
+      'onAuthCallback',
+      'openGoogleLogin',
+      'platform',
+      'updateStatus',
+    ])
+    const update = await win.webContents.executeJavaScript('window.dietdiaryDesktop.updateStatus()')
+    assert.equal(update.supported, true)
+    assert.match(update.currentVersion, /^\d+\.\d+\.\d+/)
     const prefs = win.webContents.getLastWebPreferences()
     assert.equal(prefs.sandbox, true)
     assert.equal(prefs.contextIsolation, true)

@@ -1,12 +1,17 @@
 import { newId } from '../domain/id.ts'
+import { cleanFoodDescription } from '../domain/food-description.ts'
+import { servingQuantity } from '../domain/servings.ts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { BookOpen, Check, Search } from 'lucide-react'
-import type { DiaryEntry, Food } from '../domain/model.ts'
-import { localDate, scaleNutrition, validDate, ZERO } from '../domain/nutrition.ts'
+import type { DiaryEntry, Food, Nutrition } from '../domain/model.ts'
+import { localDate, scaleNutrition, validDate } from '../domain/nutrition.ts'
 import { Empty, FoodIcon, MacroValues, Modal } from './common.tsx'
 import { number, unitLabel } from '../domain/format.ts'
 import NaturalFoodDraft from './NaturalFoodDraft.tsx'
+import DirectEntryForm from './DirectEntryForm.tsx'
+import CatalogEstimate from './CatalogEstimate.tsx'
+import type { CatalogFood } from '../domain/nutrition-catalog.ts'
 import type { LibraryEntryInput } from '../domain/library-sentence.ts'
 import type { AnalyzeFoodDraft } from '../../supabase/functions/_shared/food-draft.ts'
 
@@ -14,8 +19,12 @@ export default function EntryDialog({
   foods,
   date,
   initialFood,
+  catalogFood,
+  reviewCatalog,
+  startDirect,
   entry,
   onSave,
+  onSaveDirect,
   onSaveBatch,
   analyze,
   onCreate,
@@ -24,61 +33,107 @@ export default function EntryDialog({
   foods: Food[]
   date: string
   initialFood?: Food
+  catalogFood?: CatalogFood
+  reviewCatalog?: () => void
+  startDirect?: boolean
   entry?: DiaryEntry
   onSave: (food: Food, quantity: number, date: string, entryId?: string) => void
+  onSaveDirect: (food: Food, quantity: number, date: string, entryId: string) => void
   onSaveBatch: (items: LibraryEntryInput[]) => Promise<boolean>
   analyze?: AnalyzeFoodDraft
   onCreate: () => void
   onClose: () => void
 }) {
   const [draftId] = useState(() => entry?.id ?? newId())
-  const [food, setFood] = useState<Food | undefined>(entry?.snapshot ?? initialFood)
+  const [selectedFood, setFood] = useState<Food | undefined>(entry?.snapshot ?? initialFood)
+  const food = catalogFood ?? selectedFood
+  const catalogOrigin = catalogFood?.catalogOrigin ?? entry?.snapshot.catalogOrigin
   const [query, setQuery] = useState('')
-  const [quantity, setQuantity] = useState(
-    String(entry?.quantity ?? initialFood?.basisQuantity ?? ''),
-  )
+  const [quantity, setQuantity] = useState(String(entry?.quantity ?? food?.basisQuantity ?? ''))
+  const [quantityUnit, setQuantityUnit] = useState(food?.basisUnit)
   const [selectedDate, setSelectedDate] = useState(entry?.date ?? date)
   const [error, setError] = useState('')
-  const [mode, setMode] = useState<'library' | 'describe'>('library')
+  const [servingId, setServingId] = useState('')
+  const [servingCount, setServingCount] = useState('1')
+  const [mode, setMode] = useState<'library' | 'describe' | 'direct'>(
+    startDirect ? 'direct' : 'library',
+  )
+  const quantityInput = catalogFood && quantityUnit !== catalogFood.basisUnit ? '' : quantity
+  let consumedQuantity = Number(quantityInput)
+  if (food && servingId) {
+    try {
+      consumedQuantity = servingQuantity(food, servingId, Number(servingCount))
+    } catch {
+      consumedQuantity = NaN
+    }
+  }
   const validAmount =
     !!food &&
-    Number.isFinite(Number(quantity)) &&
-    Number(quantity) > 0 &&
-    Number(quantity) <= 100000
-  const nutrition = validAmount ? scaleNutrition(food, Number(quantity)) : ZERO
-  const filtered = foods.filter(
-    (f) => !f.archived && f.name.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')),
-  )
+    Number.isFinite(consumedQuantity) &&
+    consumedQuantity > 0 &&
+    consumedQuantity <= 1000000
+  let nutrition: Nutrition | undefined
+  try {
+    if (food && validAmount) nutrition = scaleNutrition(food, consumedQuantity)
+  } catch {
+    // A very small basis or extreme quantity may exceed the calculation range.
+  }
+  const available = foods.filter((f) => !f.archived)
+  const searchTerm = query.trim().toLocaleLowerCase('vi')
+  const filtered = available.filter((f) => f.name.toLocaleLowerCase('vi').includes(searchTerm))
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!food || !validAmount || !validDate(selectedDate)) {
+    if (reviewCatalog) return
+    if (!food || !nutrition || !validDate(selectedDate)) {
       setError('Chọn món, lượng ăn và ngày hợp lệ.')
       return
     }
-    onSave(food, Number(quantity), selectedDate, draftId)
+    onSave(food, consumedQuantity, selectedDate, draftId)
   }
   return (
     <Modal
-      title={entry ? 'Sửa món đã ăn' : 'Thêm vào nhật ký'}
-      subtitle="Chọn món và nhập lượng đã ăn."
+      title={
+        entry ? 'Sửa món đã ăn' : catalogFood ? 'Ghi món tra cứu vào ngày' : 'Thêm vào nhật ký'
+      }
+      subtitle={food ? undefined : `Ngày ${date.split('-').reverse().join('/')}`}
       onClose={onClose}
     >
       {!entry && !food && (
-        <div className="tabs" role="group" aria-label="Cách thêm món">
+        <div className="tabs entry-tabs" role="group" aria-label="Cách thêm món">
           <button
             type="button"
             className={mode === 'library' ? 'active' : ''}
+            aria-pressed={mode === 'library'}
             onClick={() => setMode('library')}
           >
             Chọn từ thư viện
           </button>
           <button
             type="button"
+            className={mode === 'direct' ? 'active' : ''}
+            aria-pressed={mode === 'direct'}
+            onClick={() => setMode('direct')}
+          >
+            Nhập trực tiếp
+          </button>
+          <button
+            type="button"
             className={mode === 'describe' ? 'active' : ''}
+            aria-pressed={mode === 'describe'}
             onClick={() => setMode('describe')}
           >
             Mô tả món ăn
           </button>
+        </div>
+      )}
+      {!entry && !food && (
+        <div hidden={mode !== 'direct'}>
+          <DirectEntryForm
+            id={draftId}
+            date={date}
+            onSave={(draftFood, amount, day) => onSaveDirect(draftFood, amount, day, draftId)}
+            onClose={onClose}
+          />
         </div>
       )}
       {!entry && !food && (
@@ -92,116 +147,223 @@ export default function EntryDialog({
           />
         </div>
       )}
-      {mode === 'describe' && !entry && !food ? null : !food ? (
+      {mode !== 'library' && !entry && !food ? null : !food ? (
         <>
-          <label className="search-box">
-            <Search size={18} />
-            <input
-              aria-label="Tìm món để thêm nhật ký"
-              autoFocus
-              placeholder="Tìm trong thư viện của bạn…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="picker-list">
-            {filtered.map((f) => (
-              <button
-                className="picker-item"
-                key={f.id}
-                onClick={() => {
-                  setFood(f)
-                  setQuantity(String(f.basisQuantity))
-                }}
-              >
-                <FoodIcon food={f} />
-                <span>
-                  <strong>{f.name}</strong>
-                  <small>
-                    {number(f.basisQuantity)} {unitLabel(f)} · {number(f.nutrition.kcal, 0)} kcal
-                  </small>
-                </span>
-                <span className="picker-add">+</span>
-              </button>
-            ))}
-          </div>
+          {available.length > 0 && (
+            <label className="search-box">
+              <Search size={18} />
+              <input
+                aria-label="Tìm món để thêm nhật ký"
+                data-initial-focus
+                placeholder="Tìm món"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          )}
+          {filtered.length > 0 && (
+            <div className="picker-list">
+              {filtered.map((f) => (
+                <button
+                  className="picker-item"
+                  key={f.id}
+                  onClick={() => {
+                    setFood(f)
+                    setServingId('')
+                    setQuantity(String(f.basisQuantity))
+                  }}
+                >
+                  <FoodIcon food={f} />
+                  <span>
+                    <strong>{f.name}</strong>
+                    <small>
+                      {number(f.basisQuantity)} {unitLabel(f)} · {number(f.nutrition.kcal, 0)} kcal
+                    </small>
+                  </span>
+                  <span className="picker-add" aria-hidden="true">
+                    +
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {!filtered.length && (
-            <Empty icon={<BookOpen />} title="Chưa tìm thấy món">
-              Thêm món mới vào thư viện để sử dụng cho những lần sau.
+            <Empty
+              icon={<BookOpen />}
+              title={searchTerm ? 'Không có món phù hợp' : 'Thư viện trống'}
+              action={
+                searchTerm && (
+                  <button className="text-button" onClick={() => setQuery('')}>
+                    Xóa tìm kiếm
+                  </button>
+                )
+              }
+            >
+              {searchTerm ? 'Thử một tên khác.' : 'Tạo món trong thư viện để ghi vào nhật ký.'}
             </Empty>
           )}
           <button className="button secondary full" onClick={onCreate}>
-            Tạo món mới
+            Tạo món trong thư viện
           </button>
         </>
       ) : (
         <form className="entry-form" onSubmit={submit}>
           <div className="chosen-food">
-            <FoodIcon food={food} photoFrom={foods.find((item) => item.id === food.id)} />
+            <FoodIcon
+              food={food}
+              photoFrom={
+                catalogFood || entry?.foodId === null
+                  ? undefined
+                  : foods.find((item) => item.id === (entry?.foodId ?? food.id))
+              }
+            />
             <div>
               <strong>{food.name}</strong>
-              <p>{food.description || `Số liệu trên ${food.basisQuantity} ${unitLabel(food)}`}</p>
+              <p>
+                {catalogFood
+                  ? `${catalogFood.catalogOrigin.variant} · Số liệu trên ${number(food.basisQuantity)} ${unitLabel(food)}`
+                  : cleanFoodDescription(food.description) ||
+                    `Số liệu trên ${number(food.basisQuantity)} ${unitLabel(food)}`}
+              </p>
             </div>
-            {!entry && (
-              <button type="button" className="text-button" onClick={() => setFood(undefined)}>
+            {!entry && !catalogFood && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setFood(undefined)
+                  setServingId('')
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLInputElement>('dialog[open] .search-box input')
+                      ?.focus(),
+                  )
+                }}
+              >
                 Đổi món
               </button>
             )}
           </div>
-          <div className="field-grid">
+          {catalogOrigin && <CatalogEstimate origin={catalogOrigin} />}
+          {reviewCatalog && (
+            <button type="button" className="button secondary" onClick={reviewCatalog}>
+              Tải và xem lại số liệu
+            </button>
+          )}
+          {!!food.servings?.length && (
             <label className="field">
-              <span>Lượng đã ăn ({unitLabel(food)})</span>
+              <span>Cách nhập lượng</span>
+              <select
+                value={servingId}
+                onChange={(e) => {
+                  setServingId(e.target.value)
+                  setServingCount('1')
+                }}
+              >
+                <option value="">Nhập trực tiếp ({unitLabel(food)})</option>
+                {food.servings.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label} — {number(item.quantity)} {unitLabel(food)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {servingId && (
+            <label className="field">
+              <span>Số khẩu phần</span>
               <input
-                autoFocus
                 required
                 type="number"
-                min="0.01"
-                max="100000"
+                min="0.001"
+                max="1000000"
                 step="any"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                value={servingCount}
+                onChange={(e) => setServingCount(e.target.value)}
               />
+              {validAmount && (
+                <small>
+                  {number(consumedQuantity)} {unitLabel(food)}
+                </small>
+              )}
             </label>
+          )}
+          <div className="field-grid">
+            {!servingId && (
+              <label className="field">
+                <span>Lượng đã ăn ({unitLabel(food)})</span>
+                <input
+                  autoFocus
+                  data-initial-focus
+                  required
+                  type="number"
+                  min={entry?.foodId === null || catalogFood ? '0' : '0.01'}
+                  max="1000000"
+                  step="any"
+                  value={quantityInput}
+                  onChange={(e) => {
+                    setQuantityUnit(food.basisUnit)
+                    setQuantity(e.target.value)
+                  }}
+                />
+              </label>
+            )}
             <label className="field">
               <span>Ngày ghi nhật ký</span>
               <input
                 required
                 type="date"
                 value={selectedDate}
-                onInput={(e) => setSelectedDate(e.currentTarget.value)}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
             </label>
           </div>
           <div className="quantity-presets">
-            {[0.5, 1, 1.5, 2].map((multiplier) => (
-              <button
-                type="button"
-                key={multiplier}
-                className={Number(quantity) === food.basisQuantity * multiplier ? 'active' : ''}
-                onClick={() => setQuantity(String(food.basisQuantity * multiplier))}
-              >
-                {number(food.basisQuantity * multiplier)} {unitLabel(food)}
-              </button>
-            ))}
+            {[0.5, 1, 1.5, 2].map((multiplier) => {
+              const selected = servingId
+                ? Number(servingCount) === multiplier
+                : Number(quantityInput) === food.basisQuantity * multiplier
+              return (
+                <button
+                  type="button"
+                  key={multiplier}
+                  className={selected ? 'active' : ''}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    if (servingId) setServingCount(String(multiplier))
+                    else {
+                      setQuantityUnit(food.basisUnit)
+                      setQuantity(String(food.basisQuantity * multiplier))
+                    }
+                  }}
+                >
+                  {servingId
+                    ? `${number(multiplier)} phần`
+                    : `${number(food.basisQuantity * multiplier)} ${unitLabel(food)}`}
+                </button>
+              )
+            })}
           </div>
-          <div className="entry-preview">
-            <span>Dinh dưỡng cho lượng đã chọn</span>
-            <div>
-              <strong>{number(nutrition.kcal, 0)}</strong>
-              <small>kcal</small>
+          {nutrition ? (
+            <div className="entry-preview">
+              <span>Dinh dưỡng cho lượng đã chọn</span>
+              <div>
+                <strong>{number(nutrition.kcal, catalogFood ? 2 : 0)}</strong>
+                <small>kcal</small>
+              </div>
+              <MacroValues nutrition={nutrition} digits={catalogFood ? 2 : 1} />
             </div>
-            <MacroValues nutrition={nutrition} />
-          </div>
-          {entry && (
+          ) : (
             <p className="field-help">
-              Số liệu giữ theo lúc ghi món. Chỉnh thư viện sẽ không đổi dòng nhật ký này.
+              {validAmount
+                ? 'Lượng vượt giới hạn tính toán.'
+                : 'Nhập lượng đã ăn để tính dinh dưỡng.'}
             </p>
           )}
+          {entry && <p className="field-help">Số liệu dinh dưỡng lấy theo bản chụp lúc ghi món.</p>}
           {selectedDate !== localDate() && (
             <p className="field-help">
-              Món sẽ được ghi vào ngày {selectedDate.split('-').reverse().join('/')}, không phải hôm
-              nay.
+              Ngày ghi món là {selectedDate.split('-').reverse().join('/')}.
             </p>
           )}
           {error && (
@@ -213,9 +375,13 @@ export default function EntryDialog({
             <button type="button" className="button secondary" onClick={onClose}>
               Hủy
             </button>
-            <button className="button primary" type="submit" disabled={!validAmount}>
+            <button
+              className="button primary"
+              type="submit"
+              disabled={!nutrition || !!reviewCatalog}
+            >
               <Check size={17} />
-              {entry ? 'Lưu thay đổi' : 'Thêm món này'}
+              {entry ? 'Lưu thay đổi' : catalogFood ? 'Ghi vào ngày' : 'Ghi vào nhật ký'}
             </button>
           </div>
         </form>

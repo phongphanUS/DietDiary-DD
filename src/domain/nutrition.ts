@@ -1,5 +1,6 @@
 import type { AppState, DailyTarget, DiaryEntry, Food, Nutrition } from './model.ts'
 import { validDemoPhoto, validPhotoPath } from './photo.ts'
+import { validServings } from './servings.ts'
 
 export const ZERO: Nutrition = { kcal: 0, protein: 0, carbs: 0, fat: 0 }
 export const NUTRIENT_KEYS = ['kcal', 'protein', 'carbs', 'fat'] as const
@@ -108,6 +109,7 @@ export function validFood(value: unknown): value is Food {
     typeof v.servingLabel === 'string' &&
     validNutrition(v.nutrition) &&
     typeof v.description === 'string' &&
+    (v.servings === undefined || validServings(v.servings)) &&
     ['egg', 'noodles', 'meat', 'bun', 'milk', 'leaf'].includes(v.icon) &&
     ['sample', 'manual', 'estimate-demo'].includes(v.source) &&
     typeof v.archived === 'boolean' &&
@@ -128,6 +130,7 @@ export function validState(value: unknown): value is AppState {
       (e) =>
         e &&
         typeof e.id === 'string' &&
+        (e.foodId == null || typeof e.foodId === 'string') &&
         validDate(e.date) &&
         Number.isFinite(e.quantity) &&
         e.quantity > 0 &&

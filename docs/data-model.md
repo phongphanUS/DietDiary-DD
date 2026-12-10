@@ -1,8 +1,20 @@
 # Mô hình dữ liệu đề xuất
 
-Mốc 2026-10-27: OCR đã thêm hai bảng private label_scan_policy/label_scan_requests và RPC backend-only để giữ chỗ hạn mức 20/ngày,600/tháng toàn app. Không có ảnh/nội dung OCR trong ledger. Food nhãn đã xác nhận vẫn dùng schema cũ, source_kind manual + provenance trong mô tả để giữ tương thích APK/Windows cũ; snapshot không đổi. Xem [triển khai OCR](nutrition-label-implementation.md).
+## Ghi độc lập và kho tra cứu
 
-Ngày cập nhật: 2026-10-14. Đây là mô hình tổng thể cho yêu cầu trong brief.md. Schema bước đầu tại supabase/migrations/202610130001_initial.sql đã được kiểm thử PostgreSQL cục bộ và kiểm tra tồn tại trên Supabase hosted. Legacy initial/allow_google_accounts chưa baseline; migration food_images đã có history khớp file. Không chạy lại initial SQL. Các thực thể Serving, EstimationDraft và Photo bên dưới vẫn là thiết kế tương lai.
+Ngày 2026-12-07. Ba migration đã được nghiệm thu với hai tài khoản Google trên Supabase QA và áp dụng lên Supabase chính. Đã xác minh quyền tra cứu, năm bản ghi xuất bản và RPC ghi trực tiếp bằng giao dịch hoàn tác. Xem [bàn giao](../openspec/changes/DIETDIARY-APPLY-HANDOFF.md).
+
+- `diary_entries.food_id` có thể null cho món nhập trực tiếp hoặc món ghi từ **Tra cứu**. Các dòng liên kết tiếp tục dùng FK `(user_id, food_id)` và trigger tạo snapshot từ món của chính tài khoản.
+- RPC tạo snapshot độc lập với tên, cơ sở, đơn vị và đủ bốn chỉ tiêu. Trường `snapshot.id` vẫn có giá trị để tương thích bộ đọc cũ. Cột `quantity` cùng đơn vị với `snapshot.basisUnit`. Chỉ ngày và lượng thay đổi khi sửa một dòng đã lưu.
+- `nutrition_catalog` là tập dữ liệu dùng chung, có khóa nguồn FDC, phiên bản, chỉ mục tìm kiếm và cờ phát hành. Tài khoản Google được đọc các dòng phát hành. Chỉ người vận hành có quyền nhập lô. Từ 2026-12-07, bản ghi xuất bản phải vượt qua bộ lọc chênh lệch kcal và kiểm tra tổng khối lượng macro.
+- Bản ghi USDA của kho chung có `owner_user_id` rỗng. Bản ghi của Viện Dinh dưỡng thuộc kho riêng với `source_provider = 'nin'` và ID chủ sở hữu. Khóa lô gồm nguồn, mã món và chủ sở hữu. `app_private.nutrition_catalog_access` kiểm soát quyền kho riêng. Ràng buộc đọc và hai thao tác tạo snapshot cùng kiểm tra quyền trên máy chủ.
+- Bản sao cá nhân lưu nguồn trong `foods.catalog_origin`. Dòng ghi trực tiếp từ kho lưu nguồn trong `snapshot.catalogOrigin`. Bản sao và nhật ký dùng số liệu đã xác nhận khi kho cập nhật. Xem [luồng nguồn và cách nhập](nutrition-catalog.md).
+
+Cập nhật yêu cầu 2026-11-12: nhiều Serving cho mỗi Food đã được chủ dự án yêu cầu, không còn chỉ là ý tưởng tương lai. Đã triển khai Food.servings JSONB cùng hàng Food, validator/CHECK và snapshot mới; không có bảng Serving riêng; xem [cập nhật và khẩu phần](updates-and-servings.md). Mô tả OCR tự sinh được bỏ khỏi luồng mới; không tiếp tục dùng mô tả làm nơi lưu provenance. Source enum vẫn giữ tương thích client cũ.
+
+Mốc 2026-10-27: OCR đã thêm hai bảng private label_scan_policy/label_scan_requests và RPC backend-only để giữ chỗ hạn mức 20/ngày,600/tháng toàn app. Không có ảnh/nội dung OCR trong ledger. Food nhãn đã xác nhận vẫn dùng schema cũ, source_kind manual để giữ tương thích APK/Windows cũ; snapshot không đổi. Xem [triển khai OCR](nutrition-label-implementation.md).
+
+Ngày cập nhật: 2026-10-14. Đây là mô hình tổng thể cho yêu cầu trong brief.md. Schema bước đầu tại supabase/migrations/202610130001_initial.sql đã được kiểm thử PostgreSQL cục bộ và kiểm tra tồn tại trên Supabase hosted. Legacy initial/allow_google_accounts chưa baseline; migration food_images đã có history khớp file. Không chạy lại initial SQL. Serving hiện là phần tử trong Food.servings; EstimationDraft và Photo tổng quát vẫn là thiết kế tương lai.
 
 Schema có public.profiles, public.foods, public.diary_entries, public.nutrition_targets và bảng app_private.members cũ. Quyết định mới: bỏ duyệt membership; migration allow_google_accounts kiểm tra Google identity và auth.uid() = user_id trên mọi bảng public. Bảng members giữ lại, không còn quyết định quyền. Diary snapshot được trigger tạo từ món của chính chủ sở hữu, giữ bất biến khi sửa lượng/ngày. Sửa đồng thời dùng version do database tăng và điều kiện version trong repository. Đã xác nhận thêm món/dòng nhật ký trên hosted, chưa kiểm chứng đầy đủ CRUD/hai thiết bị. Xem docs/architecture.md.
 
@@ -16,7 +28,7 @@ Bộ tính TDEE hiện chỉ giữ thông tin cơ thể trong form. Sau xác nh�
 | --- | --- |
 | Profile | user_id từ Google Auth, timezone; mặc định đề xuất Asia/Ho_Chi_Minh |
 | Food | id, user_id, name, basis_quantity, basis_unit, kcal, protein_g, carbs_g, fat_g, preparation, source_kind, sources, assumptions, photo_id, archived_at, version |
-| Serving | food_id, user_id, label, equivalent_quantity, equivalent_unit; ví dụ một ly = 250 ml |
+| Serving (Food.servings) | id, label, quantity theo basis_unit; danh sách JSONB thuộc hàng foods, quyền và version cùng Food; ví dụ một ly = 250 ml |
 | EstimationDraft | id, user_id, thông tin món đã nhập, nguyên liệu, cách nấu, giả định, kết quả hiện tại, revision, trạng thái và thời điểm xác nhận |
 | DiaryEntry | id, user_id, diary_date, food_id tùy chọn, quantity, unit, snapshot dinh dưỡng/tên/cơ sở/quy đổi/nguồn, photo_id, version, created_at, updated_at |
 | NutritionTarget | id, user_id, effective_from, kcal_target, protein_g, carbs_g, fat_g, kcal_mode, derived_kcal, method, method_version, inputs khi cần |

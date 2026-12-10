@@ -9,7 +9,7 @@ Cập nhật: 2026-10-14. Chủ dự án chọn Supabase Storage private; mỗi 
 - Frontend vẽ lại ảnh thành JPEG (loại bỏ metadata gốc), giữ tỷ lệ, không phóng ảnh nhỏ, cạnh dài tối đa 768 px. Thử ba mức chất lượng hữu hạn, đầu ra ≤512 KB.
 - Thư viện, thêm nhanh, picker và Món đã ăn dùng thumbnail với object-fit cover. Nhật ký lấy ảnh đại diện hiện tại từ thư viện theo ID, kể cả món đã ẩn; tên/dinh dưỡng vẫn lấy snapshot. Thay/gỡ ảnh thư viện cập nhật hình hiển thị nhật ký nhưng không đổi số liệu. Không có ảnh hoặc tải lỗi thì giữ icon; tên món luôn hiện cạnh thumbnail.
 - Lỗi xử lý/upload/lưu giữ nội dung form và ảnh đã chọn để retry hoặc gỡ ảnh lưu món trước. Món đã lưu trước đó không bị thay đổi khi upload thất bại.
-- Kích thước ảnh tăng 1,5 lần: thumbnail thường 42→63 px, nhật ký mobile 38→57 px, thêm nhanh 34→51 px, preview form 96→144 px. Dành chỗ trong layout, không dùng transform scale gây chồng nội dung; icon không có ảnh giữ kích thước cũ.
+- Từ 2026-12-07, ảnh và biểu tượng mặc định dùng chung kích thước ô trong từng danh sách. Ô thường rộng 63 px, nhật ký trên màn hình nhỏ dùng 52 px, thêm nhanh dùng 51 px và vùng xem trước trong form dùng 144 px.
 
 ## Lưu trữ và quyền
 

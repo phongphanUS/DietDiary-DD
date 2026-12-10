@@ -1,5 +1,7 @@
 # Rà soát kiến trúc và bảo mật
 
+Rà soát mới ngày 2026-11-03: xem [bảo mật và khả năng mở rộng ở 1.000/1 triệu người dùng](security-scalability-2026-11-03.md). Báo cáo mới có metadata/policy/grants hosted, Advisors, dependency audit và kết quả test hiện tại; nội dung bên dưới là lịch sử rà soát 2026-10-14.
+
 Ngày: 2026-10-14. Phạm vi: code frontend/repository, SQL migrations, đọc policy hosted và Supabase Security Advisors; chạy lại kiểm thử. Không phải pentest đầy đủ, không kiểm thử hai phiên Google thật hoặc đọc dữ liệu cá nhân. Không thay schema hay cấu hình hosted.
 
 ## Đã xác nhận

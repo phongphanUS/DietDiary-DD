@@ -7,6 +7,10 @@ import {
 
 export interface DesktopBridge {
   platform: 'windows'
+  updateStatus?(): Promise<import('./updates.ts').UpdateInfo>
+  checkUpdate?(): Promise<import('./updates.ts').UpdateInfo>
+  downloadUpdate?(): Promise<import('./updates.ts').UpdateInfo>
+  installUpdate?(): Promise<import('./updates.ts').UpdateInfo>
   openGoogleLogin(url: string): Promise<void>
   onAuthCallback(callback: (url: string) => void): () => void
 }

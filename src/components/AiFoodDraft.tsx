@@ -236,7 +236,7 @@ export default function AiFoodDraft({
   return (
     <section className="natural-draft" aria-label="Nhập món bằng câu" aria-busy={busy || saving}>
       <p className="field-help">
-        Mô tả được gửi tới Gemini để tạo bản nháp. Bạn xác nhận trước khi ghi nhật ký.
+        Gemini tạo bản nháp từ mô tả. Kiểm tra món và lượng trước khi ghi.
       </p>
       <label className="field">
         <span>{draft ? 'Bổ sung hoặc sửa bản nháp' : 'Bạn đã ăn gì?'}</span>

@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $taskProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $taskProjectRoot
+Copy-Item -LiteralPath (Join-Path $taskProjectRoot 'updates/config.json') -Destination (Join-Path $taskProjectRoot 'android/app/src/main/assets/update-config.json') -Force
 $taskPortableJdk = Get-ChildItem -LiteralPath (Join-Path $taskProjectRoot 'artifacts/android-tools/jdk') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($taskPortableJdk) { $env:JAVA_HOME = $taskPortableJdk.FullName }
 if (-not $env:JAVA_HOME -or -not (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe'))) {

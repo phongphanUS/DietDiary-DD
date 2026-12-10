@@ -1,6 +1,12 @@
 # DietDiary — Brief sản phẩm
 
-Ngày cập nhật: 2026-10-28. Trạng thái: yêu cầu cốt lõi đã được chủ dự án xác nhận; các đề xuất và quyết định còn mở được ghi riêng.
+Cập nhật 2026-12-07. Supabase chính có Ghi trực tiếp và kho Tra cứu gồm 1.005 bản ghi USDA đã xuất bản. Tra cứu ưu tiên đúng tên và biến thể, có tổng kết quả, phân trang và nhãn gợi ý gần đúng trong giao diện mới. Xem [bàn giao](openspec/changes/DIETDIARY-APPLY-HANDOFF.md).
+
+Mốc 2026-12-01: [giao diện 0.1.3](design.md) gom số liệu ngày, làm rõ luồng ghi và tạo món, giữ nháp khi đổi chế độ nhập và đưa mục cập nhật ra trang đăng nhập. Xem [Windows cá nhân](docs/windows-personal.md).
+
+Yêu cầu mới ngày 2026-11-12: bỏ mô tả OCR tự sinh ở món quét mới và dọn đúng đoạn đó trong món đã lưu; hỗ trợ nhiều khẩu phần cá nhân cho từng món (ví dụ gói 30/68/150 g), scale từ cơ sở dinh dưỡng gốc, áp dụng cả món nhập tay và quét nhãn. Đã triển khai khẩu phần trong mã nguồn và hosted schema; đã xóa mô tả OCR của 24 món cũ đúng tài khoản. Chủ dự án yêu cầu triển khai updater Android/Windows: mã nguồn đã có, nguồn tải công khai còn chờ chấp thuận. Chủ dự án đã build thành công Windows 0.1.2/Android 0.1.8 trong terminal thường; agent đã verify package/hash và gói phát hành, chưa publish hoặc thử cập nhật thật. Trạng thái và tiêu chí nghiệm thu: [cập nhật và khẩu phần](docs/updates-and-servings.md).
+
+Ngày cập nhật: 2026-11-12. Trạng thái: yêu cầu cốt lõi đã được chủ dự án xác nhận; các đề xuất và quyết định còn mở được ghi riêng.
 
 Quy ước cập nhật: chủ dự án cho phép Codex chủ động sửa brief, rules và tài liệu liên quan khi cần hoặc khi có ý tưởng/yêu cầu mới. Yêu cầu đã chốt được cập nhật vào nội dung chính; ý tưởng đang cân nhắc được ghi riêng. Giữ các tài liệu nhất quán và thông báo ngắn về thay đổi đáng chú ý; xem AGENTS.md.
 
@@ -10,7 +16,7 @@ Quy ước cập nhật: chủ dự án cho phép Codex chủ động sửa brie
 
 Macro trong bản đầu gồm protein, carbohydrate (carbs) và fat, đơn vị gram. Calories hiển thị theo kcal.
 
-Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc và cách xây app trước các quyết định quan trọng, giải thích lựa chọn và đánh đổi bằng tình huống thực tế. Xây sản phẩm là trọng tâm; học tập là lợi ích hỗ trợ, không mặc định tổ chức bài học hoặc giao bài tập. Xem AGENTS.md về cách phối hợp.
+Mục tiêu trong quá trình phát triển (cập nhật 2026-12-09) là vừa xây DietDiary phù hợp nhu cầu, vừa học cách xây và vận hành app qua công việc thực tế. Mỗi lượt làm việc có phần giải thích ngắn gắn với việc đang làm. Chủ dự án cùng bàn các lựa chọn và đánh đổi trước quyết định kiến trúc quan trọng. Xem [hướng dẫn phối hợp](AGENTS.md#cùng-xây-app-và-học-qua-từng-việc).
 
 ## 2. Yêu cầu đã xác nhận
 
@@ -47,7 +53,7 @@ Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc v�
 - Nhật ký chia theo ngày; từng dòng hiển thị món, lượng ăn, kcal và từng macro. Sửa được ngày trước.
 - Ghi nhật ký bằng câu tự nhiên dùng LLM phân tích đầu vào: nhận diện một/nhiều món, lượng, đơn vị, chế biến và thông tin còn thiếu; hỗ trợ cả món chưa có trong thư viện như “phở”. Hỏi bổ sung, cho trả lời không biết, hiện giả định/nguồn và bản nháp để chỉnh/xác nhận. Món thư viện dùng đúng Food đã lưu, mặc định mỗi thành phần là một dòng riêng; món mới ghi nhật ký rồi mới đề nghị lưu thư viện. Micro đã nối vào ô mô tả theo yêu cầu mới, chuyển lời nói thành chữ trước khi gửi. Lưu nhóm an toàn và retry không nhân đôi. Đã nối mọi câu qua Gemini Free → tìm/chọn nguồn → draft sửa/xác nhận món thư viện. Món mới vẫn chỉ preview; chưa nối snapshot độc lập/lời mời lưu thư viện. Đã có draft thật ở bản trước, chưa đánh giá đầy đủ chất lượng model/UI mới.
 - Mỗi món trong thư viện có tối đa một ảnh đại diện tùy chọn, để dễ nhìn và chọn. Cho chọn file, kéo thả hoặc dán ảnh bằng Ctrl+V/⌘V, xem trước/thay/gỡ ảnh khi tạo hoặc sửa món; hiện trong thư viện, picker và phần Món đã ăn (lấy ảnh hiện tại theo ID món, giữ nguyên snapshot dinh dưỡng). Đã chốt Supabase Storage riêng tư, thu nhỏ ở frontend, đồng bộ qua tài khoản. Ảnh chụp riêng cho từng dòng nhật ký vẫn là mong muốn cho bước sau.
-- Giao diện tiếng Việt, tối, tối giản; nền đen tuyệt đối #000000 theo yêu cầu ngày 2026-10-15, bề mặt xám trung tính. Bảng màu theo UI/UX Pro Max: nhấn xanh dương dịu cho thao tác, ba màu riêng cho macro; không phủ xanh lên các khối lớn. Chưa cần biểu đồ phức tạp.
+- Giao diện tiếng Việt, tối, tối giản, nền đen tuyệt đối #000000 và bề mặt xám trung tính. Ngày 2026-12-08 chủ dự án yêu cầu áp dụng năm quy tắc giao diện, ưu tiên bo góc và khoảng cách, dùng màu xanh dương dịu hiện có cho hành động chính, tiêu điểm và mục đang chọn. Xem [thiết kế giao diện](design.md).
 - Riêng quét nhãn dinh dưỡng ưu tiên độ chính xác trong trần 300.000 VND/1.000 lần quét (300 VND/lần), gồm chi phí lỗi/thử lại/đối chiếu và thuế/phí; đã chọn Luna và giới hạn 20/ngày, 600/tháng toàn app; không tự bật billing. Các luồng khác vẫn ưu tiên dịch vụ miễn phí, không tự chuyển sang trả phí khi lỗi/quota.
 - Bản đầu cần mạng; chưa yêu cầu ghi offline rồi đồng bộ.
 - Đã chốt 2026-10-15: tạo Android APK dùng cá nhân bằng Capacitor, giữ giao diện/logic/backend hiện có, chưa sửa các lỗi AI audit; phân phối rộng/Google Play/App Store tính sau. APK chứa web assets, không phụ thuộc Vite/laptop; Google login dùng trình duyệt hệ thống và callback riêng. Xem docs/android-personal.md.
@@ -90,6 +96,7 @@ Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc v�
 6. Sửa lượng, đổi ngày hoặc xóa dòng sẽ cập nhật tổng các ngày liên quan.
 7. Dùng lại món đã lưu không cần gọi AI hay tra web lại.
 8. Đề xuất quy tắc lịch sử: sửa món trong thư viện chỉ tác động lần ghi mới; dòng nhật ký cũ giữ số liệu tại lúc ghi, trừ khi người dùng sửa dòng đó.
+9. Với món chưa có trong thư viện, chọn **Ghi món → Nhập trực tiếp**. Nhập kcal, protein, carbs và fat trên một lượng tính bằng g/ml hoặc cho cả phần đã ăn. Điền 0 nếu chỉ tiêu thực tế bằng 0. Xem trước rồi ghi vào ngày đã chọn. Có thể sửa lượng, đổi ngày hoặc xóa dòng trong nhật ký. Thao tác ghi này chỉ lưu vào nhật ký.
 
 ### 3.5. Tái sử dụng nguyên liệu đã có — bổ sung từ lượt thử
 
@@ -99,6 +106,14 @@ Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc v�
 - Có thể ghi thành hai dòng rồi cộng vào tổng ngày. Chỉ hỏi thêm dầu/sốt hoặc thành phần chưa được bao gồm nếu có ảnh hưởng đến kết quả.
 - Đề xuất UX: cho chọn nhiều món đã lưu trong một lượt và lưu tổ hợp thường ăn. Việc lưu công thức/tổ hợp lâu dài chưa được xác nhận là bắt buộc trong MVP.
 - Dữ liệu thư viện trong ví dụ là tình huống mô phỏng; prototype hiện có fixture minh họa, chưa có bản ghi mì/ham thật do chủ dự án cung cấp.
+
+### 3.6. Tra cứu dinh dưỡng
+
+Mở tab **Tra cứu** để duyệt kho hoặc tìm theo tên có dấu, không dấu, một số tên vùng miền và cách chế biến. Ưu tiên tên trùng và nội dung hiển thị trên thẻ. Nếu chỉ tìm được kết quả sau khi sửa một lỗi gõ nhỏ, hiện nhãn **gần đúng**. Hiện tổng số kết quả trong phạm vi đã chọn, tối đa 24 món mỗi trang. Có thể chuyển trang liền kề hoặc chọn số trang. Thẻ hiển thị bốn chỉ tiêu, lượng cơ sở, đơn vị và ghi chú khi khẩu phần là ước tính. Nguồn được lưu cùng dữ liệu. Sau khi xem lại, chọn **Thêm vào thư viện** để chỉnh bản sao trong **Thư viện món**, hoặc chọn **Ghi vào ngày** và nhập lượng đã ăn. Xem [phạm vi dữ liệu và cách nhập lô](docs/nutrition-catalog.md).
+
+Cập nhật 2026-12-07. Kho đã bổ sung 1.000 bản ghi USDA, ưu tiên thịt, cá và tinh bột. Dữ liệu xuất bản phải có đủ bốn chỉ tiêu và qua bộ lọc chênh lệch kcal so với macro. Các biến thể món Việt cần nguồn đối chiếu được cùng khẩu phần hoặc công thức đại diện nêu rõ.
+
+**Tra cứu riêng** dành cho tài khoản chủ dự án. Quyền xem và dùng món được kiểm tra phía máy chủ. Lô món Việt của Viện Dinh dưỡng chờ xác nhận quyền sử dụng. Khi có xác nhận, chỉ nhập món qua bộ lọc và có đủ kcal, đạm, béo, bột đường trên cùng khẩu phần ghi rõ.
 
 ## 4. Phạm vi phiên bản đầu
 
@@ -168,6 +183,14 @@ Mục tiêu quá trình phát triển: cùng chủ dự án bàn kiến trúc v�
 Không coi demo luồng AI bằng dữ liệu giả là hoàn thành tính năng ước tính.
 
 ## 8. Quyết định còn mở
+
+- Rà soát ngày 2026-11-03 theo yêu cầu phân tích bảo mật/scalability ở 1.000 và 1 triệu người dùng: [báo cáo và lộ trình đề xuất](docs/security-scalability-2026-11-03.md). Chưa chạy load test, chưa chốt quota mới, đổi kiến trúc, mở công khai hoặc bật trả phí; các con số tải là kịch bản giả định.
+
+- Ngày 2026-10-29: chủ dự án hỏi về tính năng quảng cáo để tạo doanh thu. Đang thảo luận nền tảng/phạm vi phát hành và hình thức quảng cáo; chưa chốt nhà cung cấp, vị trí, phần thưởng hoặc quyền mở rộng quota AI. Chưa cho phép tạo tài khoản dịch vụ, phát hành công khai hoặc tích hợp quảng cáo thật; quyết định dùng cá nhân hiện hành vẫn giữ đến khi bàn và thay đổi rõ ràng.
+
+- Ngày 2026-10-28: sau khi xem các bản thảo UI và bản thử HTML, chủ dự án quyết định giữ giao diện hiện tại, bỏ qua việc thay đổi giao diện theo các bản thảo. Các bản thảo trong thư mục cục bộ `docs/ui-drafts/` chỉ lưu làm tham khảo; không phải yêu cầu triển khai hoặc quy chuẩn mới.
+
+- Brainstorm ngày 2026-10-28: các ý tưởng ăn lại/tổ hợp, món gần đây/ghim, khẩu phần cá nhân, công thức/chia mẻ, lọc theo macro, tổng kết tuần, ghi chú và backup được tổng hợp tại [ý tưởng tính năng](docs/feature-ideas.md). Chỉ là đề xuất để cân nhắc, chưa thay phạm vi hoặc được chọn triển khai.
 
 - Quét nhãn dinh dưỡng: ưu tiên độ chính xác trong trần đã chốt 300.000 VND/1.000 lần quét ngày 2026-10-20; đã chọn Luna và giới hạn 20 lượt/ngày, 600 lượt/tháng toàn app. Còn cần nghiệm thu camera/UI, độ đúng số liệu và lưu món thật. Giữ luồng đọc ảnh → draft có cơ sở/đơn vị → sửa/xác nhận một lần → lưu thư viện. Ảnh quét do người dùng chủ động gửi là luồng riêng, không tự gửi ảnh đại diện đã lưu lên AI. Xem [đánh giá quét nhãn và tiêu chí nghiệm thu đề xuất](docs/nutrition-label-scan.md).
 - Chính sách mọi câu qua AI đã chốt và luồng món thư viện đã nối. Còn cần kiểm chứng chất lượng/độ trễ model thật và UI xác nhận mới; schema nhật ký độc lập cho món mới chưa chốt. Không tự coi bí đao=bí đỏ hoặc gửi toàn bộ thư viện cho AI. Xem docs/food-logging-review.md và docs/natural-language-implementation.md.

@@ -1,6 +1,6 @@
 # Triển khai đọc nhãn bằng Luna
 
-Cập nhật: 2026-10-27.
+Cập nhật: 2026-11-12.
 
 ## Phạm vi
 
@@ -20,10 +20,11 @@ Model khóa `gpt-5.6-luna`, original/medium, tối đa 4096 output tokens như l
 
 - JPG/PNG/WebP tĩnh ≤8 MB; không dùng bộ nén avatar 768px/512KB, giữ nguyên file/pixel. Ảnh vượt giới hạn thì yêu cầu cắt riêng vùng nhãn, không tự hạ chất lượng. Backend kiểm tra header/kích thước thật; không tải URL ngoài.
 - Camera dùng input image/* + capture=environment, phù hợp nhánh camera của Capacitor. Sau chọn vẫn chỉ chấp nhận JPG/PNG/WebP. Dùng camera hệ thống, không thêm plugin/quyền camera nền; desktop có thể chỉ mở file picker.
-- Giữ null thành ô trống, số 0 thật vẫn 0; không mặc định thiếu cơ sở thành 100 g. Thiếu kcal OCR phải bổ sung, không tự thay bằng 4/4/9. Chỉ kJ thì đổi kcal=kJ/4.184 bằng code, không làm tròn trung gian và ghi kJ nguồn trong mô tả.
+- Giữ null thành ô trống, số 0 thật vẫn 0; không mặc định thiếu cơ sở thành 100 g. Thiếu kcal OCR phải bổ sung, không tự thay bằng 4/4/9. Chỉ kJ thì đổi kcal=kJ/4.184 bằng code, không làm tròn trung gian; hiển thị kJ và phép đổi trong bước review, không tự thêm mô tả.
 - Chống bấm lặp, có Ngừng chờ; giữ ảnh/draft khi lỗi và bỏ response cũ khi hủy/đổi ảnh/rời form. Ngừng chờ không bảo đảm hủy provider đã nhận.
 - Không gửi hồ sơ cơ thể, identity, toàn bộ nhật ký/thư viện hoặc ảnh đại diện sang OpenAI. store=false không tương đương Zero Data Retention; chính sách giữ dữ liệu API của nhà cung cấp vẫn áp dụng.
-- Sau xác nhận lưu source_kind=manual, provenance trong mô tả bắt đầu **Nhãn dinh dưỡng · Luna**, UI có nhãn nguồn riêng. Giữ enum cũ để APK/Windows đang cài không từ chối cả thư viện khi gặp source_kind mới; mô tả không dùng để cấp quyền. Không đổi snapshot cũ.
+- Theo yêu cầu 2026-11-12, review để trống mô tả; giữ ghi chú do người dùng nhập. Mã nguồn xóa đúng đoạn OCR tự sinh khi mở/lưu form và khi hiển thị thư viện/nhật ký cũ; không sửa snapshot lịch sử trong database. Sau xác nhận vẫn lưu source_kind=manual để client cũ đọc được; badge dùng “Đã lưu”, không khẳng định người dùng đã tự nhập số liệu. Chưa bổ sung trường provenance riêng. Khi sửa mọi món đã lưu, kcal bắt buộc nhập cụ thể để tránh mất kcal nguồn sau khi xóa marker OCR; món nhập tay mới vẫn có thể tính kcal từ macro.
+- Đã xác minh owner và xóa đúng đoạn tự sinh của 24 Food thuộc tài khoản chủ dự án; query có user_id, kiểm tra lại còn 0. Không sửa macro/snapshot/tài khoản khác; giữ version/conflict trigger. Client cũ vẫn có thể tự chèn đoạn này đến khi cài bản mới.
 
 ## Hạn mức đã chọn
 

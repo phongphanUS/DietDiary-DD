@@ -11,9 +11,8 @@ import FoodPhoto from './FoodPhoto.tsx'
 export function FoodIcon({ food, photoFrom }: { food: Food; photoFrom?: Food }) {
   const Icon = icons[food.icon]
   const imageFood = photoFrom ?? food
-  const hasPhoto = !!(imageFood.photoPath || imageFood.photoDataUrl)
   return (
-    <span className={`food-icon ${food.icon}${hasPhoto ? ' has-photo' : ''}`} aria-hidden="true">
+    <span className={`food-icon ${food.icon}`} aria-hidden="true">
       <FoodPhoto food={imageFood} fallback={<Icon size={23} strokeWidth={1.6} />} />
     </span>
   )
@@ -22,23 +21,46 @@ export function FoodIcon({ food, photoFrom }: { food: Food; photoFrom?: Food }) 
 export function MacroValues({
   nutrition,
   compact = false,
+  digits = 1,
 }: {
   nutrition: Nutrition
   compact?: boolean
+  digits?: number
 }) {
   return (
     <div className={`macro-values ${compact ? 'compact' : ''}`}>
       <span className="protein">
-        <i />
-        {compact ? 'P' : 'Protein'} <strong>{number(nutrition.protein)} g</strong>
+        {compact ? (
+          <>
+            <span className="visually-hidden">Protein</span>
+            <span aria-hidden="true">P</span>
+          </>
+        ) : (
+          'Protein'
+        )}{' '}
+        <strong>{number(nutrition.protein, digits)} g</strong>
       </span>
       <span className="carbs">
-        <i />
-        {compact ? 'C' : 'Carbs'} <strong>{number(nutrition.carbs)} g</strong>
+        {compact ? (
+          <>
+            <span className="visually-hidden">Carbs</span>
+            <span aria-hidden="true">C</span>
+          </>
+        ) : (
+          'Carbs'
+        )}{' '}
+        <strong>{number(nutrition.carbs, digits)} g</strong>
       </span>
       <span className="fat">
-        <i />
-        {compact ? 'F' : 'Fat'} <strong>{number(nutrition.fat)} g</strong>
+        {compact ? (
+          <>
+            <span className="visually-hidden">Fat</span>
+            <span aria-hidden="true">F</span>
+          </>
+        ) : (
+          'Fat'
+        )}{' '}
+        <strong>{number(nutrition.fat, digits)} g</strong>
       </span>
     </div>
   )
@@ -49,23 +71,30 @@ export function Modal({
   subtitle,
   children,
   onClose,
+  dismissOnBackdrop = false,
 }: {
   title: string
   subtitle?: string
   children: ReactNode
   onClose: () => void
+  dismissOnBackdrop?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const feedback = useContext(SaveFeedback)
   useEffect(() => {
     const element = ref.current
+    const trigger = document.activeElement
     const previous = document.body.style.overflow
     element?.showModal()
+    element?.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
     document.body.style.overflow = 'hidden'
     return () => {
       element?.close()
       document.body.style.overflow = previous
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true })
+      }
     }
   }, [])
   return (
@@ -73,9 +102,22 @@ export function Modal({
       ref={ref}
       className="modal"
       aria-labelledby={titleId}
-      onCancel={onClose}
+      aria-busy={feedback.saving || undefined}
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!feedback.saving) onClose()
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (!dismissOnBackdrop || feedback.saving || e.target !== e.currentTarget) return
+        const bounds = e.currentTarget.getBoundingClientRect()
+        if (
+          e.clientX < bounds.left ||
+          e.clientX > bounds.right ||
+          e.clientY < bounds.top ||
+          e.clientY > bounds.bottom
+        ) {
+          onClose()
+        }
       }}
     >
       <div className="modal-head">
@@ -83,7 +125,13 @@ export function Modal({
           <h2 id={titleId}>{title}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
-        <button type="button" className="icon-button" aria-label="Đóng" onClick={onClose}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Đóng"
+          disabled={feedback.saving}
+          onClick={onClose}
+        >
           <X size={20} />
         </button>
       </div>
@@ -92,7 +140,12 @@ export function Modal({
           {feedback.error} Nội dung nhập vẫn được giữ.
         </p>
       )}
-      {children}
+      {feedback.saving && (
+        <p className="field-help" role="status">
+          Đang xử lý…
+        </p>
+      )}
+      <div inert={feedback.saving}>{children}</div>
     </dialog>
   )
 }
@@ -105,14 +158,16 @@ export function Empty({
 }: {
   icon: ReactNode
   title: string
-  children: ReactNode
+  children?: ReactNode
   action?: ReactNode
 }) {
   return (
     <div className="empty-state">
-      <span className="empty-icon">{icon}</span>
+      <span className="empty-icon" aria-hidden="true">
+        {icon}
+      </span>
       <h3>{title}</h3>
-      <p>{children}</p>
+      {children && <p>{children}</p>}
       {action}
     </div>
   )

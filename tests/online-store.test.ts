@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Food, DailyTarget } from '../src/domain/model.ts'
 import { makeEntry } from '../src/domain/nutrition.ts'
+import { CatalogChangedError, type CatalogWrite } from '../src/domain/nutrition-catalog.ts'
 import { ConflictError } from '../src/data/supabase/repository.ts'
 import {
   createOnlineStore,
@@ -75,6 +76,11 @@ function repository(overrides: Partial<Repository>): Repository {
     load: fail,
     saveFood: fail,
     addEntry: fail,
+    addDirectEntry: fail,
+    hasPrivateCatalog: fail,
+    searchCatalog: fail,
+    getCatalogFood: fail,
+    saveCatalog: fail,
     addEntries: fail,
     editEntry: fail,
     deleteEntry: fail,
@@ -123,6 +129,92 @@ test('entry uses canonical snapshot returned by server, not stale library snapsh
   const before = store.state()
   const saved = await store.save({ ...before, entries: [entry] }, before)
   assert.equal(saved.entries[0].snapshot.nutrition.kcal, 220)
+})
+
+test('direct entry keeps its draft ID and uses the acknowledged row after retry', async () => {
+  const draft = { ...makeEntry(food, 150, '2026-11-29', 'direct'), foodId: null }
+  const ids: string[] = []
+  const store = createOnlineStore(
+    repository({
+      addDirectEntry: async (value) => {
+        ids.push(value.id)
+        if (ids.length === 1) throw new Error('Lost response')
+        return { value: { ...value, createdAt: '2026-12-01T00:00:00.000Z' }, version: 1 }
+      },
+      editEntry: async (id, quantity, date, version) => {
+        assert.equal(id, draft.id)
+        assert.equal(version, 1)
+        return { value: { ...draft, quantity, date }, version: 2 }
+      },
+    }),
+    initial(),
+  )
+  const before = store.state()
+  const next = { ...before, entries: [draft] }
+  await assert.rejects(store.save(next, before), /Lost response/)
+  assert.deepEqual(store.state(), before)
+  const saved = await store.save(next, before)
+  assert.deepEqual(ids, ['direct', 'direct'])
+  assert.equal(saved.entries[0].createdAt, '2026-12-01T00:00:00.000Z')
+  const edited = await store.save(
+    { ...saved, entries: [{ ...saved.entries[0], quantity: 75 }] },
+    saved,
+  )
+  assert.equal(edited.entries[0].quantity, 75)
+  assert.equal(edited.entries[0].foodId, null)
+})
+
+test('catalog saves retain both destinations and leave state untouched during review or retry', async () => {
+  const source = { id: 'catalog-food', version: 2 }
+  const requests: CatalogWrite[] = []
+  const store = createOnlineStore(
+    repository({
+      saveCatalog: async (request) => {
+        requests.push(request)
+        if (request.selection.version !== source.version) throw new CatalogChangedError()
+        if (request.destination === 'library') {
+          if (requests.filter(({ id }) => id === request.id).length === 1)
+            throw new Error('Lost response')
+          return { food: { value: { ...food, id: request.id }, version: 1 } }
+        }
+        return {
+          entry: {
+            version: 1,
+            value: {
+              ...makeEntry(food, request.quantity, request.date, request.id),
+              foodId: null,
+            },
+          },
+        }
+      },
+    }),
+    initial(),
+  )
+  const before = store.state()
+  const copy = { destination: 'library' as const, id: 'copy', selection: source }
+  await assert.rejects(
+    store.saveCatalog({ ...copy, selection: { ...source, version: 1 } }),
+    CatalogChangedError,
+  )
+  assert.deepEqual(store.state(), before)
+  const entry = await store.saveCatalog({
+    destination: 'diary',
+    id: 'entry',
+    selection: source,
+    date: '2026-11-29',
+    quantity: 150,
+    unit: 'g',
+  })
+  assert.deepEqual(entry.foods, before.foods)
+  assert.equal(entry.entries[0].foodId, null)
+
+  const retry = { ...copy, id: 'retry' }
+  await assert.rejects(store.saveCatalog(retry), /Lost response/)
+  assert.deepEqual(store.state(), entry)
+  const saved = await store.saveCatalog(retry)
+  assert.deepEqual(requests.slice(-2), [retry, retry])
+  assert.equal(saved.foods.length, before.foods.length + 1)
+  assert.deepEqual(saved.entries, entry.entries)
 })
 
 test('conflict leaves acknowledged state untouched and does not invoke fallback storage', async () => {

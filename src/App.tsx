@@ -1,15 +1,14 @@
 import { newId } from './domain/id.ts'
 import { NATIVE_BACK_EVENT } from './domain/native-auth.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
-  ArrowUpRight,
+  Archive,
   BookOpen,
   CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
-  Flame,
   Info,
   Leaf,
   LogOut,
@@ -18,12 +17,11 @@ import {
   RotateCcw,
   RefreshCw,
   Search,
-  Sparkles,
   Target,
   Trash2,
   X,
 } from 'lucide-react'
-import type { AppState, DailyTarget, DiaryEntry, Food } from './domain/model.ts'
+import type { AppState, DailyTarget, DiaryEntry, Food, Unit } from './domain/model.ts'
 import {
   dayTotal,
   localDate,
@@ -46,14 +44,37 @@ import type { PhotoStorage } from './data/supabase/photos.ts'
 import { FoodPhotoStorage } from './components/food-photo-context.ts'
 import { photoDataUrl } from './data/image-file.ts'
 import type { LibraryEntryInput } from './domain/library-sentence.ts'
-import { LABEL_SOURCE } from '../supabase/functions/_shared/nutrition-label.ts'
+import { cleanFoodDescription } from './domain/food-description.ts'
+import UpdatePanel from './components/UpdatePanel.tsx'
+import { checkUpdate, updatesSupported } from './platform/updates.ts'
+import CatalogPage from './components/CatalogPage.tsx'
+import CatalogEstimate from './components/CatalogEstimate.tsx'
+import { searchDemoCatalog } from './data/demo-catalog.ts'
+import {
+  CatalogChangedError,
+  type CatalogFood,
+  type CatalogWrite,
+  type SearchCatalog,
+} from './domain/nutrition-catalog.ts'
 
-type Page = 'diary' | 'library' | 'targets' | 'create'
-type EntryAction = { food?: Food; entry?: DiaryEntry }
+type Page = 'diary' | 'library' | 'catalog' | 'targets' | 'create'
+type EntryAction = { food?: Food; entry?: DiaryEntry; startDirect?: boolean }
+type CatalogAction = {
+  food: CatalogFood
+  destination: CatalogWrite['destination']
+  id: string
+  needsReview?: boolean
+}
 type ConfirmAction = 'empty' | 'sample' | { entryId: string } | { foodId: string }
+const macros = [
+  { key: 'protein', label: 'Protein' },
+  { key: 'carbs', label: 'Carbs' },
+  { key: 'fat', label: 'Fat' },
+] as const
 const navItems = [
   { id: 'diary' as const, label: 'Nhật ký', icon: CalendarDays },
   { id: 'library' as const, label: 'Thư viện món', icon: BookOpen },
+  { id: 'catalog' as const, label: 'Tra cứu', icon: Search },
   { id: 'targets' as const, label: 'Mục tiêu', icon: Target },
 ]
 
@@ -75,6 +96,10 @@ export type OnlineMode = {
   logout: () => void
   photos: PhotoStorage
   addEntries: (items: LibraryEntryInput[]) => Promise<AppState>
+  hasPrivateCatalog?: () => Promise<boolean>
+  searchCatalog: SearchCatalog
+  getCatalogFood: (id: string) => Promise<CatalogFood | null>
+  saveCatalog: (request: CatalogWrite) => Promise<AppState>
   analyzeFoodDraft: import('../supabase/functions/_shared/food-draft.ts').AnalyzeFoodDraft
   scanLabel?: import('../supabase/functions/_shared/nutrition-label.ts').ScanLabel
 }
@@ -88,15 +113,37 @@ export default function App({ online }: { online?: OnlineMode }) {
   const [state, setState] = useState<AppState>(loaded.state)
   const [notice, setNotice] = useState(loaded.notice)
   const [page, setPage] = useState<Page>('diary')
+  const pageRef = useRef(page)
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (pageRef.current === page) return
+    pageRef.current = page
+    window.scrollTo(0, 0)
+    mainRef.current?.focus({ preventScroll: true })
+  }, [page])
   const [date, setDate] = useState(localDate())
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [entryAction, setEntryAction] = useState<EntryAction | null>(null)
+  const [catalogAction, setCatalogAction] = useState<CatalogAction | null>(null)
   const [editingFood, setEditingFood] = useState<Food | null>(null)
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
   const [toast, setToast] = useState('')
   const [previousState, setPreviousState] = useState<AppState | null>(null)
   const [about, setAbout] = useState(false)
+  const [updateVersion, setUpdateVersion] = useState('')
+  useEffect(() => {
+    if (!updatesSupported()) return
+    let active = true
+    void checkUpdate()
+      .then((info) => {
+        if (active && info.available) setUpdateVersion(info.version ?? '')
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [saveError, setSaveError] = useState('')
@@ -112,9 +159,11 @@ export default function App({ online }: { online?: OnlineMode }) {
       } else if (editingFood) {
         event.preventDefault()
         setEditingFood(null)
-      } else if (entryAction) {
+      } else if (entryAction || catalogAction) {
         event.preventDefault()
         setEntryAction(null)
+        setCatalogAction(null)
+        setSaveError('')
       } else if (page !== 'diary') {
         event.preventDefault()
         setPage(page === 'create' ? 'library' : 'diary')
@@ -122,27 +171,41 @@ export default function App({ online }: { online?: OnlineMode }) {
     }
     window.addEventListener(NATIVE_BACK_EVENT, back)
     return () => window.removeEventListener(NATIVE_BACK_EVENT, back)
-  }, [saving, about, confirm, editingFood, entryAction, page])
+  }, [saving, about, confirm, editingFood, entryAction, catalogAction, page])
   useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(''), 5000)
     return () => window.clearTimeout(timer)
   }, [toast])
-  const foods = state.foods.filter((f) => !f.archived)
+  const foods = useMemo(() => state.foods.filter((f) => !f.archived), [state.foods])
+  const foodById = useMemo(() => new Map(state.foods.map((food) => [food.id, food])), [state.foods])
   const entries = state.entries.filter((e) => e.date === date)
+  const sampleDay =
+    entries.length > 0 && entries.every((entry) => entry.snapshot.source === 'sample')
+  const sampleLibrary = foods.length > 0 && foods.every((food) => food.source === 'sample')
   const total = dayTotal(state.entries, date)
   const target = targetForDate(state.targets, date)
   const currentTarget = targetForDate(state.targets, localDate())
   const remaining = target ? target.nutrition.kcal - total.kcal : 0
-  const percent =
-    target && target.nutrition.kcal > 0
-      ? Math.min(100, (total.kcal / target.nutrition.kcal) * 100)
-      : 0
+  const calorieGoal = target?.nutrition.kcal
+  const percent = calorieGoal ? (total.kcal / calorieGoal) * 100 : 0
+  const searchTerm = search.trim().toLocaleLowerCase('vi')
   const filteredFoods = foods.filter(
     (f) =>
-      f.name.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')) &&
+      f.name.toLocaleLowerCase('vi').includes(searchTerm) &&
       (filter === 'all' || f.basisUnit === filter),
   )
+  const libraryFiltered = !!searchTerm || filter !== 'all'
+
+  function refreshDiary() {
+    if (!online) return
+    if (
+      (page === 'create' || page === 'targets' || entryAction || catalogAction || editingFood) &&
+      !window.confirm('Tải lại sẽ bỏ nội dung chưa lưu. Bạn muốn tiếp tục?')
+    )
+      return
+    online.refresh()
+  }
 
   async function commit(next: AppState, message: string, lockHeld = false) {
     if (savingRef.current && !lockHeld) return false
@@ -252,11 +315,22 @@ export default function App({ online }: { online?: OnlineMode }) {
     }
     return false
   }
-  async function saveEntry(food: Food, quantity: number, selectedDate: string, entryId?: string) {
-    const exists = state.entries.some((e) => e.id === entryId)
-    const entry = makeEntry(food, quantity, selectedDate, entryId ?? newId())
+  async function saveEntry(
+    food: Food,
+    quantity: number,
+    selectedDate: string,
+    entryId?: string,
+    direct = false,
+  ) {
+    const exists = state.entries.find((e) => e.id === entryId)
+    const entry: DiaryEntry = exists
+      ? { ...exists, date: selectedDate, quantity }
+      : {
+          ...makeEntry(food, quantity, selectedDate, entryId ?? newId()),
+          foodId: direct ? null : food.id,
+        }
     const next = exists
-      ? state.entries.map((e) => (e.id === entryId ? { ...entry, createdAt: e.createdAt } : e))
+      ? state.entries.map((e) => (e.id === entryId ? entry : e))
       : [...state.entries, entry]
     if (
       await commit(
@@ -266,6 +340,98 @@ export default function App({ online }: { online?: OnlineMode }) {
     ) {
       setEntryAction(null)
       setDate(selectedDate)
+      setPage('diary')
+    }
+  }
+  function closeEntry() {
+    setEntryAction(null)
+    setCatalogAction(null)
+    setSaveError('')
+  }
+  function openCatalogAction(food: CatalogFood, destination: CatalogWrite['destination']) {
+    setSaveError('')
+    setCatalogAction({ food, destination, id: newId() })
+  }
+  async function reviewCatalog() {
+    if (!catalogAction || !online || savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setSaveError('')
+    try {
+      const food = await online.getCatalogFood(catalogAction.food.id)
+      if (!food) {
+        setSaveError('Món hiện không khả dụng trong kho tra cứu.')
+        return
+      }
+      setCatalogAction({ ...catalogAction, food, needsReview: false })
+      setToast('Đã tải số liệu mới. Xem lại trước khi xác nhận.')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Chưa tải được số liệu mới.')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+  async function saveCatalog(
+    destination:
+      | { destination: 'library' }
+      | {
+          destination: 'diary'
+          date: string
+          quantity: number
+          unit: Unit
+        },
+  ) {
+    if (!catalogAction || catalogAction.needsReview || savingRef.current) return
+    const { id, food } = catalogAction
+    const message =
+      destination.destination === 'library'
+        ? 'Đã thêm món. Mở Thư viện món để chỉnh theo ý bạn.'
+        : 'Đã ghi món tra cứu vào nhật ký.'
+    if (!online) {
+      const next =
+        destination.destination === 'library'
+          ? { ...state, foods: [...state.foods, { ...food, id }] }
+          : {
+              ...state,
+              entries: [
+                ...state.entries,
+                {
+                  ...makeEntry(food, destination.quantity, destination.date, id),
+                  foodId: null,
+                },
+              ],
+            }
+      if (!(await commit(next, message))) return
+    } else {
+      savingRef.current = true
+      setSaving(true)
+      setSaveError('')
+      try {
+        const saved = await online.saveCatalog({
+          ...destination,
+          id,
+          selection: food.catalogOrigin,
+        })
+        setState(saved)
+        setToast(message)
+      } catch (error) {
+        if (error instanceof CatalogChangedError)
+          setCatalogAction({ ...catalogAction, needsReview: true })
+        setSaveError(error instanceof Error ? error.message : 'Chưa lưu được món tra cứu.')
+        return
+      } finally {
+        savingRef.current = false
+        setSaving(false)
+      }
+    }
+    closeEntry()
+    if (destination.destination === 'library') {
+      setFilter('all')
+      setSearch('')
+      setPage('library')
+    } else {
+      setDate(destination.date)
       setPage('diary')
     }
   }
@@ -377,7 +543,6 @@ export default function App({ online }: { online?: OnlineMode }) {
               </span>
               <span>DietDiary</span>
             </button>
-            <div className="nav-label">ĐIỀU HƯỚNG</div>
             <nav aria-label="Điều hướng chính">
               {navItems.map((item) => (
                 <button
@@ -392,7 +557,6 @@ export default function App({ online }: { online?: OnlineMode }) {
                 >
                   <item.icon size={19} strokeWidth={1.7} />
                   <span>{item.label}</span>
-                  {item.id === 'library' && <small>{foods.length}</small>}
                 </button>
               ))}
             </nav>
@@ -404,7 +568,11 @@ export default function App({ online }: { online?: OnlineMode }) {
                 <span>
                   <strong>{online ? accountName : 'Bản demo'}</strong>
                   <small>
-                    {online ? online.account.email || 'Tài khoản Google' : 'Dữ liệu trải nghiệm'}
+                    {updateVersion
+                      ? `Có bản ${updateVersion}`
+                      : online
+                        ? 'Tài khoản'
+                        : 'Dữ liệu mẫu'}
                   </small>
                 </span>
                 <Info size={16} />
@@ -413,60 +581,24 @@ export default function App({ online }: { online?: OnlineMode }) {
           </aside>
           <div className="workspace">
             <header className="topbar">
-              <div className="breadcrumb">
-                Không gian cá nhân<span>/</span>
-                <strong>
-                  {page === 'create' ? 'Thêm món' : navItems.find((n) => n.id === page)?.label}
-                </strong>
-              </div>
-              <button className="demo-badge" onClick={() => setAbout(true)}>
-                <i />
-                {online ? 'Lưu trực tuyến' : 'Bản demo'}
-                <ArrowUpRight size={13} />
+              <span className="mobile-brand">
+                <Leaf size={20} aria-hidden="true" />
+                DietDiary
+              </span>
+              <button
+                className="account-chip"
+                onClick={() => setAbout(true)}
+                aria-label={online ? `Tài khoản ${accountName}` : 'Thông tin bản demo'}
+              >
+                <span className="avatar" aria-hidden="true">
+                  {accountInitial}
+                </span>
+                <span>
+                  {updateVersion ? `Có bản ${updateVersion}` : online ? accountName : 'Bản demo'}
+                </span>
               </button>
-              {online && (
-                <div className="online-actions">
-                  <button
-                    className="account-chip"
-                    onClick={() => setAbout(true)}
-                    aria-label={`Tài khoản: ${accountName}${online.account.email ? `, ${online.account.email}` : ''}`}
-                  >
-                    <span className="avatar" aria-hidden="true">
-                      {accountInitial}
-                    </span>
-                    <span>{accountName}</span>
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label="Tải lại dữ liệu"
-                    title="Tải lại dữ liệu"
-                    onClick={() => {
-                      const hasForm =
-                        page === 'create' || page === 'targets' || entryAction || editingFood
-                      if (
-                        hasForm &&
-                        !window.confirm(
-                          'Tải lại sẽ đóng biểu mẫu và bỏ nội dung chưa lưu. Tiếp tục?',
-                        )
-                      )
-                        return
-                      online.refresh()
-                    }}
-                  >
-                    <RefreshCw size={18} aria-hidden="true" />
-                  </button>
-                  <button
-                    className="icon-button"
-                    onClick={online.logout}
-                    aria-label="Đăng xuất"
-                    title="Đăng xuất"
-                  >
-                    <LogOut size={18} aria-hidden="true" />
-                  </button>
-                </div>
-              )}
             </header>
-            <main id="main" className="main-content">
+            <main id="main" ref={mainRef} tabIndex={-1} className="main-content">
               {notice && (
                 <div className="notice" role="alert">
                   <Info size={18} />
@@ -477,11 +609,11 @@ export default function App({ online }: { online?: OnlineMode }) {
                 <>
                   <div className="page-heading">
                     <div>
-                      <h1>{date === localDate() ? 'Nhật ký hôm nay' : 'Nhật ký của bạn'}</h1>
+                      <h1>Nhật ký</h1>
                     </div>
                     <button className="button primary" onClick={() => setEntryAction({})}>
                       <Plus size={19} />
-                      Thêm món
+                      Ghi món
                     </button>
                   </div>
                   <div className="date-toolbar">
@@ -500,9 +632,6 @@ export default function App({ online }: { online?: OnlineMode }) {
                           aria-label="Chọn ngày nhật ký"
                           type="date"
                           value={date}
-                          onInput={(e) => {
-                            if (e.currentTarget.value) setDate(e.currentTarget.value)
-                          }}
                           onChange={(e) => {
                             if (e.target.value) setDate(e.target.value)
                           }}
@@ -518,6 +647,7 @@ export default function App({ online }: { online?: OnlineMode }) {
                     </div>
                     <button
                       className={`today-button ${date === localDate() ? 'is-today' : ''}`}
+                      disabled={date === localDate()}
                       onClick={() => setDate(localDate())}
                     >
                       Hôm nay
@@ -525,233 +655,164 @@ export default function App({ online }: { online?: OnlineMode }) {
                   </div>
                   <div className="diary-layout">
                     <div className="diary-main">
-                      <section className="panel overview-panel" aria-label="Tổng dinh dưỡng ngày">
-                        <div className="overview-copy">
-                          <p className="section-kicker">
-                            <Flame size={16} />
-                            NĂNG LƯỢNG ĐÃ NẠP
-                          </p>
-                          <div className="calorie-number">
-                            {number(total.kcal, 0)}
-                            <span>kcal</span>
-                          </div>
-                          <p>
-                            {target ? (
-                              <>
-                                trong mục tiêu{' '}
-                                <strong>{number(target.nutrition.kcal, 0)} kcal</strong> hôm nay
-                              </>
-                            ) : (
-                              'Bạn chưa đặt mục tiêu cho ngày này.'
-                            )}
-                          </p>
-                          <div className="overview-divider" />
-                          <div className="remaining">
-                            <span className="status-dot" />
+                      <section className="panel day-summary" aria-labelledby="day-summary-title">
+                        <h2 id="day-summary-title">Dinh dưỡng trong ngày</h2>
+                        <div className="summary-energy">
+                          <p className="energy-value">
+                            <strong>{number(total.kcal, 0)}</strong>
                             <span>
-                              {target ? (
-                                remaining >= 0 ? (
-                                  <>
-                                    Còn <strong>{number(remaining, 0)} kcal</strong> so với mục tiêu
-                                  </>
-                                ) : (
-                                  <>
-                                    Cao hơn mục tiêu <strong>{number(-remaining, 0)} kcal</strong>
-                                  </>
-                                )
-                              ) : (
-                                <button className="text-button" onClick={() => setPage('targets')}>
-                                  Thiết lập mục tiêu
-                                  <ArrowRight size={14} />
-                                </button>
-                              )}
+                              {calorieGoal ? ` / ${number(calorieGoal, 0)} kcal` : ' kcal'}
                             </span>
-                          </div>
-                        </div>
-                        <div className="ring-wrap">
-                          <div
-                            className="calorie-ring"
-                            style={{
-                              background: `conic-gradient(var(--accent) ${percent}%, var(--ring-track) 0)`,
-                            }}
-                          >
-                            <div className="ring-inner">
-                              <Leaf size={24} strokeWidth={1.5} />
-                              <strong>{target ? `${number(percent, 0)}%` : '—'}</strong>
-                              <span>{target ? 'mục tiêu ngày' : 'chưa có mục tiêu'}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </section>
-                      <div className="macro-grid">
-                        {(
-                          [
-                            { key: 'protein', label: 'Protein', short: 'P' },
-                            { key: 'carbs', label: 'Carbs', short: 'C' },
-                            { key: 'fat', label: 'Fat', short: 'F' },
-                          ] as const
-                        ).map((item) => {
-                          const amount = total[item.key],
-                            goal = target?.nutrition[item.key]
-                          return (
-                            <section className={`panel macro-card ${item.key}`} key={item.key}>
-                              <div className="macro-card-head">
+                          </p>
+                          {calorieGoal ? (
+                            <>
+                              <progress
+                                className="nutrition-progress"
+                                aria-label="Năng lượng so với mục tiêu ngày"
+                                aria-valuetext={`${number(total.kcal, 0)} trên ${number(calorieGoal, 0)} kcal`}
+                                max={calorieGoal}
+                                value={Math.min(total.kcal, calorieGoal)}
+                              />
+                              <div className="energy-context">
                                 <span>
-                                  <i />
-                                  {item.label}
+                                  {remaining >= 0 ? 'Còn lại' : 'Vượt mục tiêu'}{' '}
+                                  <strong>{number(Math.abs(remaining), 0)} kcal</strong>
                                 </span>
-                                <small>{item.short}</small>
+                                <span>{number(percent, 0)}% mục tiêu</span>
                               </div>
-                              <div className="macro-number">
-                                <strong>{number(amount)}</strong>
-                                <span>g{goal !== undefined ? <> / {number(goal)} g</> : ''}</span>
+                            </>
+                          ) : (
+                            <button className="text-button" onClick={() => setPage('targets')}>
+                              Đặt mục tiêu
+                              <ArrowRight size={16} />
+                            </button>
+                          )}
+                        </div>
+                        <dl className="summary-macros">
+                          {macros.map(({ key, label }) => {
+                            const amount = total[key]
+                            const goal = target?.nutrition[key]
+                            return (
+                              <div className={key} key={key}>
+                                <dt>{label}</dt>
+                                <dd>
+                                  <strong>{number(amount)} g</strong>
+                                  {goal !== undefined && <span> / {number(goal)} g</span>}
+                                  {goal !== undefined && goal > 0 && (
+                                    <progress
+                                      className="nutrition-progress"
+                                      aria-label={`${label} so với mục tiêu ngày`}
+                                      aria-valuetext={`${number(amount)} trên ${number(goal)} g`}
+                                      max={goal}
+                                      value={Math.min(amount, goal)}
+                                    />
+                                  )}
+                                </dd>
                               </div>
-                              <div
-                                className="progress-track"
-                                role="progressbar"
-                                aria-label={`${item.label} so với mục tiêu`}
-                                aria-valuemin={0}
-                                aria-valuemax={goal && goal > 0 ? goal : 100}
-                                aria-valuenow={goal && goal > 0 ? Math.min(goal, amount) : 0}
-                                aria-valuetext={`${number(amount)} gram${goal !== undefined ? ` trên ${number(goal)} gram` : ', chưa có mục tiêu'}`}
-                              >
-                                <i
-                                  style={{
-                                    width: `${goal && goal > 0 ? Math.min(100, (amount / goal) * 100) : 0}%`,
-                                  }}
-                                />
-                              </div>
-                              <small className="macro-foot">
-                                {goal === undefined
-                                  ? 'Chưa đặt mục tiêu'
-                                  : goal === 0
-                                    ? 'Mục tiêu 0 g'
-                                    : amount > goal
-                                      ? `Cao hơn ${number(amount - goal)} g`
-                                      : `Còn ${number(goal - amount)} g`}
-                              </small>
-                            </section>
-                          )
-                        })}
-                      </div>
+                            )
+                          })}
+                        </dl>
+                      </section>
                       <section className="panel diary-list">
                         <div className="section-head">
                           <div>
                             <h2>
-                              Món đã ăn <span className="count-badge">{entries.length}</span>
+                              Món đã ăn{' '}
+                              <span className="section-count">
+                                {entries.length}
+                                {sampleDay && ' món mẫu'}
+                              </span>
                             </h2>
-                            <p>Chi tiết từng món trong ngày của bạn.</p>
                           </div>
-                          <button className="text-button" onClick={() => setEntryAction({})}>
-                            <Plus size={16} />
-                            Thêm món
-                          </button>
                         </div>
                         {entries.length ? (
                           <>
-                            <div className="diary-column-labels">
-                              <span>MÓN / LƯỢNG ĂN</span>
-                              <span>PROTEIN</span>
-                              <span>CARBS</span>
-                              <span>FAT</span>
-                              <span>KCAL</span>
+                            <div className="diary-column-labels" aria-hidden="true">
+                              <span>Món / lượng ăn</span>
+                              <span>Protein</span>
+                              <span>Carbs</span>
+                              <span>Fat</span>
+                              <span>kcal</span>
                               <span />
                             </div>
-                            {entries.map((entry) => {
-                              const n = scaleNutrition(entry.snapshot, entry.quantity)
-                              return (
-                                <div className="diary-row" key={entry.id}>
-                                  <div className="diary-food">
-                                    <FoodIcon
-                                      food={entry.snapshot}
-                                      photoFrom={state.foods.find(
-                                        (food) => food.id === entry.snapshot.id,
-                                      )}
-                                    />
-                                    <div>
-                                      <strong>{entry.snapshot.name}</strong>
-                                      <p>
-                                        {number(entry.quantity)} {unitLabel(entry.snapshot)}
-                                        {entry.snapshot.source !== 'manual' && (
-                                          <span className="sample-label">
-                                            {entry.snapshot.source === 'sample'
-                                              ? 'Mẫu'
-                                              : 'Ước tính mẫu'}
-                                          </span>
-                                        )}
-                                      </p>
+                            <ul className="diary-rows" role="list">
+                              {entries.map((entry) => {
+                                const n = scaleNutrition(entry.snapshot, entry.quantity)
+                                return (
+                                  <li className="diary-row" key={entry.id}>
+                                    <div className="diary-food">
+                                      <FoodIcon
+                                        food={entry.snapshot}
+                                        photoFrom={
+                                          entry.foodId === null
+                                            ? undefined
+                                            : foodById.get(entry.foodId ?? entry.snapshot.id)
+                                        }
+                                      />
+                                      <div>
+                                        <strong>{entry.snapshot.name}</strong>
+                                        <p>
+                                          {number(entry.quantity)} {unitLabel(entry.snapshot)}
+                                          {!sampleDay &&
+                                            entry.snapshot.source !== 'manual' &&
+                                            (entry.snapshot.source === 'sample'
+                                              ? ' · Mẫu'
+                                              : ' · Ước tính mẫu')}
+                                        </p>
+                                      </div>
                                     </div>
-                                  </div>
-                                  <span className="row-macro protein">
-                                    <small>P </small>
-                                    {number(n.protein)}
-                                    <em>g</em>
-                                  </span>
-                                  <span className="row-macro carbs">
-                                    <small>C </small>
-                                    {number(n.carbs)}
-                                    <em>g</em>
-                                  </span>
-                                  <span className="row-macro fat">
-                                    <small>F </small>
-                                    {number(n.fat)}
-                                    <em>g</em>
-                                  </span>
-                                  <strong className="row-kcal">
-                                    {number(n.kcal, 0)}
-                                    <small>kcal</small>
-                                  </strong>
-                                  <div className="row-actions">
-                                    <button
-                                      className="icon-button"
-                                      aria-label={`Sửa ${entry.snapshot.name}`}
-                                      onClick={() => setEntryAction({ entry })}
-                                    >
-                                      <Pencil size={15} />
-                                    </button>
-                                    <button
-                                      className="icon-button"
-                                      aria-label={`Xóa ${entry.snapshot.name}`}
-                                      onClick={() => setConfirm({ entryId: entry.id })}
-                                    >
-                                      <Trash2 size={15} />
-                                    </button>
-                                  </div>
-                                </div>
-                              )
-                            })}
-                            <div className="diary-total">
-                              <span>Tổng ngày</span>
-                              <span>{number(total.protein)} g</span>
-                              <span>{number(total.carbs)} g</span>
-                              <span>{number(total.fat)} g</span>
-                              <strong>{number(total.kcal, 0)}</strong>
-                              <span />
-                            </div>
+                                    <span className="row-macro protein">
+                                      <span className="visually-hidden">Protein </span>
+                                      <small aria-hidden="true">P </small>
+                                      {number(n.protein)}
+                                      <em>g</em>
+                                    </span>
+                                    <span className="row-macro carbs">
+                                      <span className="visually-hidden">Carbs </span>
+                                      <small aria-hidden="true">C </small>
+                                      {number(n.carbs)}
+                                      <em>g</em>
+                                    </span>
+                                    <span className="row-macro fat">
+                                      <span className="visually-hidden">Fat </span>
+                                      <small aria-hidden="true">F </small>
+                                      {number(n.fat)}
+                                      <em>g</em>
+                                    </span>
+                                    <strong className="row-kcal">
+                                      {number(n.kcal, 0)}
+                                      <small>kcal</small>
+                                    </strong>
+                                    <div className="row-actions">
+                                      <button
+                                        className="icon-button"
+                                        aria-label={`Sửa ${entry.snapshot.name}`}
+                                        onClick={() => setEntryAction({ entry })}
+                                      >
+                                        <Pencil size={15} />
+                                      </button>
+                                      <button
+                                        className="icon-button"
+                                        aria-label={`Xóa ${entry.snapshot.name}`}
+                                        onClick={() => setConfirm({ entryId: entry.id })}
+                                      >
+                                        <Trash2 size={15} />
+                                      </button>
+                                    </div>
+                                  </li>
+                                )
+                              })}
+                            </ul>
                           </>
                         ) : (
-                          <Empty icon={<BookOpen size={30} />} title="Chưa có món trong ngày này">
-                            <button className="button primary" onClick={() => setEntryAction({})}>
-                              <Plus size={17} />
-                              Thêm món
-                            </button>
-                          </Empty>
+                          <Empty icon={<BookOpen size={24} />} title="Chưa có món trong ngày này" />
                         )}
                       </section>
-                      <p className="bottom-caption">
-                        <span />
-                        <span>
-                          {online
-                            ? 'Nhật ký lưu riêng theo tài khoản. Tải lại dữ liệu để cập nhật thay đổi từ thiết bị khác.'
-                            : 'Demo lưu riêng trên trình duyệt này. Về trang chính để đăng nhập và dùng dữ liệu online.'}
-                        </span>
-                      </p>
                     </div>
                     <aside className="diary-aside">
                       <section className="panel quick-panel">
                         <div className="section-head">
                           <h2>Thêm từ thư viện</h2>
-                          <BookOpen size={19} strokeWidth={1.5} />
                         </div>
                         {foods.slice(0, 4).map((food) => (
                           <button
@@ -774,8 +835,11 @@ export default function App({ online }: { online?: OnlineMode }) {
                         {!foods.length && (
                           <p className="aside-description">Chưa có món trong thư viện.</p>
                         )}
-                        <button className="library-link" onClick={() => setPage('library')}>
-                          Mở thư viện món
+                        <button
+                          className="library-link"
+                          onClick={() => setPage(foods.length ? 'library' : 'create')}
+                        >
+                          {foods.length ? 'Mở thư viện' : 'Thêm món vào thư viện'}
                           <ArrowRight size={16} />
                         </button>
                       </section>
@@ -804,44 +868,40 @@ export default function App({ online }: { online?: OnlineMode }) {
                         onChange={(e) => setSearch(e.target.value)}
                       />
                     </label>
-                    <span className="library-count">{foods.length} món trong thư viện</span>
-                  </div>
-                  <div className="filter-tabs" role="group" aria-label="Lọc theo đơn vị">
-                    {[
-                      ['all', 'Tất cả'],
-                      ['g', 'Theo gram'],
-                      ['ml', 'Theo ml'],
-                      ['serving', 'Theo khẩu phần'],
-                    ].map(([id, label]) => (
-                      <button
-                        key={id}
-                        className={filter === id ? 'active' : ''}
-                        aria-pressed={filter === id}
-                        onClick={() => setFilter(id)}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    <select
+                      className="library-unit-filter"
+                      aria-label="Lọc theo đơn vị"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="all">Mọi đơn vị</option>
+                      <option value="g">Gram</option>
+                      <option value="ml">Mililit</option>
+                      <option value="serving">Khẩu phần</option>
+                    </select>
+                    <span className="library-count" role="status">
+                      {libraryFiltered && `${filteredFoods.length} / `}
+                      {foods.length} {sampleLibrary ? 'món mẫu' : 'món'}
+                    </span>
                   </div>
                   <div className="food-grid">
                     {filteredFoods.map((food) => (
                       <article className="panel food-card" key={food.id}>
-                        <div className="food-card-top">
+                        <header className="food-card-top">
                           <FoodIcon food={food} />
-                          <span className={`tag ${food.source === 'manual' ? 'neutral' : 'amber'}`}>
-                            {food.description.startsWith(LABEL_SOURCE)
-                              ? 'Nhãn dinh dưỡng'
-                              : food.source === 'sample'
-                                ? 'Số liệu mẫu'
-                                : food.source === 'estimate-demo'
-                                  ? 'Ước tính mẫu'
-                                  : 'Bạn đã nhập'}
-                          </span>
-                        </div>
-                        <h2>{food.name}</h2>
-                        <p className="food-description">
-                          {food.description || 'Món trong thư viện cá nhân của bạn.'}
-                        </p>
+                          <div>
+                            <h2>{food.name}</h2>
+                            {!sampleLibrary && food.source !== 'manual' && (
+                              <small>{food.source === 'sample' ? 'Món mẫu' : 'Ước tính mẫu'}</small>
+                            )}
+                          </div>
+                        </header>
+                        {cleanFoodDescription(food.description) && (
+                          <p className="food-description">
+                            {cleanFoodDescription(food.description)}
+                          </p>
+                        )}
+                        {food.catalogOrigin && <CatalogEstimate origin={food.catalogOrigin} />}
                         <div className="food-calories">
                           <strong>{number(food.nutrition.kcal, 0)}</strong>
                           <span>kcal / {basisLabel(food)}</span>
@@ -850,7 +910,7 @@ export default function App({ online }: { online?: OnlineMode }) {
                         <div className="food-card-actions">
                           <button className="text-button" onClick={() => setEntryAction({ food })}>
                             <Plus size={17} />
-                            Ghi món này
+                            Ghi món
                           </button>
                           <div>
                             <button
@@ -865,7 +925,7 @@ export default function App({ online }: { online?: OnlineMode }) {
                               aria-label={`Ẩn ${food.name}`}
                               onClick={() => setConfirm({ foodId: food.id })}
                             >
-                              <Trash2 size={16} />
+                              <Archive size={16} />
                             </button>
                           </div>
                         </div>
@@ -875,18 +935,25 @@ export default function App({ online }: { online?: OnlineMode }) {
                   {!filteredFoods.length && (
                     <section className="panel">
                       <Empty
-                        icon={<BookOpen size={30} />}
-                        title={
-                          search || filter !== 'all' ? 'Không có món phù hợp' : 'Thư viện trống'
+                        icon={<BookOpen size={24} />}
+                        title={libraryFiltered ? 'Không có món phù hợp' : 'Thư viện trống'}
+                        action={
+                          libraryFiltered && (
+                            <button
+                              className="button secondary"
+                              onClick={() => {
+                                setSearch('')
+                                setFilter('all')
+                              }}
+                            >
+                              Xóa tìm kiếm và bộ lọc
+                            </button>
+                          )
                         }
                       >
-                        {search || filter !== 'all'
-                          ? 'Thử tên khác hoặc đổi bộ lọc.'
-                          : 'Thêm món bạn thường ăn để dùng lại trong nhật ký.'}
-                        <button className="button primary" onClick={() => setPage('create')}>
-                          <Plus size={17} />
-                          Tạo món đầu tiên
-                        </button>
+                        {libraryFiltered
+                          ? 'Thử tên khác hoặc đổi đơn vị.'
+                          : 'Lưu món bạn thường ăn để ghi lại nhanh hơn.'}
                       </Empty>
                     </section>
                   )}
@@ -894,7 +961,7 @@ export default function App({ online }: { online?: OnlineMode }) {
                     <div className="prototype-tools">
                       <span>
                         <Info size={15} />
-                        Dữ liệu mẫu chỉ để thử giao diện, không phải thư viện thực tế của bạn.
+                        Thay đổi trong demo chỉ lưu trên thiết bị này.
                       </span>
                       <div>
                         <button className="text-button" onClick={() => setConfirm('empty')}>
@@ -908,6 +975,17 @@ export default function App({ online }: { online?: OnlineMode }) {
                     </div>
                   )}
                 </>
+              )}
+              {page === 'catalog' && (
+                <CatalogPage
+                  hasPrivateCatalog={online?.hasPrivateCatalog}
+                  search={online?.searchCatalog ?? searchDemoCatalog}
+                  onSelect={openCatalogAction}
+                  onDirect={() => {
+                    setSaveError('')
+                    setEntryAction({ startDirect: true })
+                  }}
+                />
               )}
               {page === 'create' && (
                 <CreateFood
@@ -938,21 +1016,75 @@ export default function App({ online }: { online?: OnlineMode }) {
               </button>
             ))}
           </nav>
-          {entryAction && (
+          {(entryAction || catalogAction?.destination === 'diary') && (
             <EntryDialog
               foods={state.foods}
               date={date}
-              initialFood={entryAction.food}
-              entry={entryAction.entry}
-              onSave={saveEntry}
+              initialFood={entryAction?.food}
+              catalogFood={catalogAction?.food}
+              reviewCatalog={catalogAction?.needsReview ? reviewCatalog : undefined}
+              startDirect={entryAction?.startDirect}
+              entry={entryAction?.entry}
+              onSave={
+                catalogAction
+                  ? (food, quantity, day) =>
+                      saveCatalog({
+                        destination: 'diary',
+                        date: day,
+                        quantity,
+                        unit: food.basisUnit,
+                      })
+                  : saveEntry
+              }
+              onSaveDirect={(food, quantity, day, id) => saveEntry(food, quantity, day, id, true)}
               onSaveBatch={saveEntries}
               analyze={online?.analyzeFoodDraft}
-              onClose={() => setEntryAction(null)}
+              onClose={closeEntry}
               onCreate={() => {
                 setEntryAction(null)
                 setPage('create')
               }}
             />
+          )}
+          {catalogAction?.destination === 'library' && (
+            <Modal title="Thêm vào thư viện" onClose={closeEntry}>
+              <div className="entry-form">
+                <div className="chosen-food">
+                  <FoodIcon food={catalogAction.food} />
+                  <div>
+                    <strong>{catalogAction.food.name}</strong>
+                    <p>{catalogAction.food.catalogOrigin.variant}</p>
+                  </div>
+                </div>
+                <div className="entry-preview">
+                  <span>Số liệu trên {basisLabel(catalogAction.food)}</span>
+                  <div>
+                    <strong>{number(catalogAction.food.nutrition.kcal, 2)}</strong>
+                    <small>kcal</small>
+                  </div>
+                  <MacroValues nutrition={catalogAction.food.nutrition} digits={2} />
+                </div>
+                <CatalogEstimate origin={catalogAction.food.catalogOrigin} />
+                <div className="form-actions">
+                  <button type="button" className="button secondary" onClick={closeEntry}>
+                    Hủy
+                  </button>
+                  {catalogAction.needsReview ? (
+                    <button type="button" className="button primary" onClick={reviewCatalog}>
+                      Tải và xem lại số liệu
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button primary"
+                      onClick={() => saveCatalog({ destination: 'library' })}
+                    >
+                      Thêm món
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Modal>
           )}
           {editingFood && (
             <Modal
@@ -960,6 +1092,7 @@ export default function App({ online }: { online?: OnlineMode }) {
               subtitle="Các dòng nhật ký cũ giữ nguyên số liệu."
               onClose={() => setEditingFood(null)}
             >
+              {editingFood.catalogOrigin && <CatalogEstimate origin={editingFood.catalogOrigin} />}
               <FoodEditor
                 initial={editingFood}
                 onSave={saveFood}
@@ -973,28 +1106,34 @@ export default function App({ online }: { online?: OnlineMode }) {
                 {confirm === 'empty' || confirm === 'sample'
                   ? 'Thao tác này thay toàn bộ món, nhật ký và mục tiêu đang thử trên trình duyệt này. Các thay đổi bạn vừa nhập sẽ mất.'
                   : 'entryId' in confirm
-                    ? 'Chỉ xóa dòng này khỏi nhật ký. Món vẫn còn trong thư viện.'
-                    : 'Món sẽ không xuất hiện trong thư viện. Các dòng đã ghi trước đây vẫn được giữ.'}
+                    ? 'Dòng này sẽ bị xóa và tổng dinh dưỡng của ngày sẽ được cập nhật.'
+                    : 'Ẩn món khỏi thư viện. Các dòng đã ghi trước đây vẫn được giữ.'}
               </p>
               <div className="form-actions">
-                <button className="button secondary" onClick={() => setConfirm(null)}>
+                <button
+                  className="button secondary"
+                  data-initial-focus
+                  onClick={() => setConfirm(null)}
+                >
                   Hủy
                 </button>
                 <button className="button primary" onClick={runConfirm}>
-                  Xác nhận
+                  {confirm === 'empty'
+                    ? 'Bắt đầu trống'
+                    : confirm === 'sample'
+                      ? 'Tải lại mẫu'
+                      : 'entryId' in confirm
+                        ? 'Xóa dòng nhật ký'
+                        : 'Ẩn món'}
                 </button>
               </div>
             </Modal>
           )}
           {about && (
             <Modal
-              title={online ? 'Tài khoản của bạn' : 'Bản mẫu DietDiary'}
-              subtitle={
-                online
-                  ? 'Nhật ký được lưu theo tài khoản Google của bạn.'
-                  : 'Để bạn kiểm tra giao diện và cách ghi món.'
-              }
+              title={online ? 'Tài khoản' : 'Bản demo DietDiary'}
               onClose={() => setAbout(false)}
+              dismissOnBackdrop
             >
               <div className="about-content">
                 {online && (
@@ -1009,32 +1148,22 @@ export default function App({ online }: { online?: OnlineMode }) {
                   </div>
                 )}
                 <p>
-                  <Check size={17} />
                   {online
-                    ? 'Thư viện, nhật ký và mục tiêu được lưu riêng trong tài khoản này.'
-                    : 'Thêm/sửa/xóa nhật ký, lưu món và mục tiêu hoạt động trên trình duyệt này.'}
+                    ? 'Tải lại dữ liệu để thấy thay đổi đã lưu từ thiết bị khác.'
+                    : 'Dữ liệu demo lưu riêng trên thiết bị này. Đăng nhập Google để dùng nhật ký trên nhiều thiết bị.'}
                 </p>
-                <p>
-                  <Info size={17} />
-                  {online
-                    ? 'Thiết bị khác nhận dữ liệu khi tải lại. Đồng bộ tức thời chưa bật.'
-                    : 'Demo chỉ lưu trên trình duyệt. Về trang chính để đăng nhập Google và lưu trực tuyến.'}
-                </p>
-                <p>
-                  <Sparkles size={17} />
-                  Ước tính món bằng AI chưa hoạt động. Ví dụ trứng chiên tính từ nguyên liệu.
-                </p>
-                {!online && (
-                  <p>
-                    <BookOpen size={17} />
-                    Các món có nhãn “Mẫu” chỉ để thử giao diện. Bạn có thể bắt đầu trống trong Thư
-                    viện.
-                  </p>
+                {online && (
+                  <div className="account-actions">
+                    <button className="button secondary" onClick={refreshDiary}>
+                      <RefreshCw size={17} /> Tải lại dữ liệu
+                    </button>
+                    <button className="button secondary" onClick={online.logout}>
+                      <LogOut size={17} /> Đăng xuất
+                    </button>
+                  </div>
                 )}
+                <UpdatePanel />
               </div>
-              <button className="button primary full" onClick={() => setAbout(false)}>
-                Đóng
-              </button>
             </Modal>
           )}
           {previousState && !toast && (

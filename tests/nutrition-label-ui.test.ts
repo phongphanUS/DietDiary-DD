@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LABEL_SOURCE } from '../supabase/functions/_shared/nutrition-label.ts'
+import { cleanFoodDescription, LEGACY_LABEL_DESCRIPTION } from '../src/domain/food-description.ts'
 import type { Food } from '../src/domain/model.ts'
 
 // Offline component rendering only: no browser, localhost access, network or API.
@@ -35,6 +36,36 @@ const inputs = (html: string) =>
     (input) => !input.includes('type="file"'),
   )
 const value = (input: string) => /\bvalue="([^"]*)"/.exec(input)?.[1]
+
+test('scanner description cleanup removes generated text and preserves personal notes', () => {
+  assert.equal(cleanFoodDescription(LEGACY_LABEL_DESCRIPTION), '')
+  assert.equal(cleanFoodDescription(`${LEGACY_LABEL_DESCRIPTION}\nGói 85 g`), 'Gói 85 g')
+  assert.equal(cleanFoodDescription('Nhãn tôi tự nhập · Luna'), 'Nhãn tôi tự nhập · Luna')
+})
+
+test('editing cleaned food preserves source kcal and cannot silently derive a replacement', () => {
+  const html = renderToStaticMarkup(
+    createElement(FoodEditor, {
+      initial: {
+        id: 'clean-label',
+        name: 'Sữa',
+        basisQuantity: 100,
+        basisUnit: 'ml',
+        servingLabel: '',
+        description: '',
+        nutrition: { kcal: 64, protein: 3, carbs: 5, fat: 3.5 },
+        icon: 'milk',
+        source: 'manual',
+        archived: false,
+      },
+      onSave: noop,
+      onCancel: noop,
+    }),
+  )
+  assert.equal(value(inputs(html).at(-1)!), '64')
+  assert.equal(inputs(html).at(-1)?.includes('required=""'), true)
+  assert.match(html, /<textarea[^>]*><\/textarea>/)
+})
 
 test('label form leaves missing basis, unit and nutrients empty while preserving an explicit zero', () => {
   const html = renderToStaticMarkup(
@@ -80,11 +111,11 @@ test('ordinary manual entry retains its 100 g default and optional kcal behavior
   assert.equal(value(inputs(html)[1]), '100')
   assert.equal(inputs(html).at(-1)?.includes('required=""'), false)
 })
-test('create food exposes a separate label option without replacing manual and unknown-macro entry', () => {
+test('create food exposes manual entry, label scanning and the estimate example', () => {
   const html = renderToStaticMarkup(createElement(CreateFood, { onSave: noop, onBack: noop }))
-  assert.match(html, /Chụp nhãn/)
-  assert.match(html, /Tôi đã biết macro/)
-  assert.match(html, /Tôi chưa biết macro/)
+  assert.match(html, /aria-pressed="true"[^>]*>.*Nhập thủ công/)
+  assert.match(html, /Quét nhãn/)
+  assert.match(html, /Ví dụ ước tính/)
 })
 test('label capture uses the Capacitor-compatible image capture input and demo cannot call a paid model', () => {
   const html = renderToStaticMarkup(createElement(LabelScanner, { onSave: noop, onCancel: noop }))

@@ -12,6 +12,8 @@ const {
   contentSecurityPolicy,
 } = require('./security.cjs')
 const { supabaseOrigin } = require('./runtime-config.json')
+const { createUpdater } = require('./updater.cjs')
+const updateConfig = require('./update-config.json')
 
 // Packaged assets only; no Vite server, local TCP listener or TLS exception.
 const assetsRoot = path.join(__dirname, '..', 'dist')
@@ -139,6 +141,21 @@ else {
         authReady = true
         flushCallback()
       })
+      const updater = createUpdater({
+        app,
+        config: updateConfig,
+        fetch: (url, options) => net.fetch(url, { ...options, bypassCustomProtocolHandlers: true }),
+      })
+      for (const action of ['status', 'check', 'download', 'install']) {
+        ipcMain.handle('dietdiary:update-' + action, async (event) => {
+          if (!isTrustedSender(event, window)) throw new Error('Không kết nối được cập nhật.')
+          try {
+            return await updater[action]()
+          } catch {
+            throw new Error('Chưa cập nhật được. Kiểm tra mạng hoặc bản phát hành rồi thử lại.')
+          }
+        })
+      }
       window.once('ready-to-show', () => window.show())
       await window.loadURL(APP_ORIGIN + '/')
       deliverCallback(process.argv)

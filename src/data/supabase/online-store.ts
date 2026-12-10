@@ -1,6 +1,7 @@
 import type { AppState, DailyTarget, DiaryEntry, Food } from '../../domain/model.ts'
 import { toAppState, type openRepository, type Versioned } from './repository.ts'
 import type { LibraryEntryInput } from '../../domain/library-sentence.ts'
+import type { CatalogWrite } from '../../domain/nutrition-catalog.ts'
 
 export type Repository = Awaited<ReturnType<typeof openRepository>>
 export type OnlineData = Awaited<ReturnType<Repository['load']>>
@@ -29,6 +30,21 @@ export function createOnlineStore(repo: Repository, initial: OnlineData) {
   let saving = false
   return {
     state: () => toAppState(data),
+    hasPrivateCatalog: repo.hasPrivateCatalog,
+    searchCatalog: repo.searchCatalog,
+    getCatalogFood: repo.getCatalogFood,
+    async saveCatalog(request: CatalogWrite): Promise<AppState> {
+      if (saving) throw new Error('Một thay đổi đang được lưu. Vui lòng chờ.')
+      saving = true
+      try {
+        const saved = await repo.saveCatalog(request)
+        if (saved.food) data = { ...data, foods: replace(data.foods, saved.food) }
+        if (saved.entry) data = { ...data, entries: replace(data.entries, saved.entry) }
+        return toAppState(data)
+      } finally {
+        saving = false
+      }
+    },
     async addEntries(items: LibraryEntryInput[]): Promise<AppState> {
       if (saving) throw new Error('Một thay đổi đang được lưu. Vui lòng chờ.')
       saving = true
@@ -92,7 +108,14 @@ export function createOnlineStore(repo: Repository, initial: OnlineData) {
           const old = data.entries.find((x) => x.value.id === entry.id)
           const row = old
             ? await repo.editEntry(entry.id, entry.quantity, entry.date, old.version)
-            : await repo.addEntry(entry.id, entry.snapshot.id, entry.quantity, entry.date)
+            : entry.foodId === null
+              ? await repo.addDirectEntry(entry)
+              : await repo.addEntry(
+                  entry.id,
+                  entry.foodId ?? entry.snapshot.id,
+                  entry.quantity,
+                  entry.date,
+                )
           data = { ...data, entries: replace(data.entries, row) }
         } else if (entries.removed.length) {
           const id = entries.removed[0].id

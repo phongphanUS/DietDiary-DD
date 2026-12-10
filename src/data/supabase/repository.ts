@@ -9,6 +9,14 @@ import {
 } from '../../domain/nutrition.ts'
 import { ownedPhotoPath } from '../../domain/photo.ts'
 import type { LibraryEntryInput } from '../../domain/library-sentence.ts'
+import {
+  CatalogChangedError,
+  catalogFoodFromRow,
+  readCatalogOrigin,
+  type CatalogScope,
+  type CatalogSearchPage,
+  type CatalogWrite,
+} from '../../domain/nutrition-catalog.ts'
 
 export type Versioned<T> = { value: T; version: number }
 type Row = Record<string, unknown>
@@ -34,6 +42,9 @@ function asRow(value: unknown): Row {
     throw new Error('Dữ liệu từ database không hợp lệ.')
   }
   return value as Row
+}
+function rpcRow(value: unknown): Row {
+  return asRow(Array.isArray(value) && value.length === 1 ? value[0] : value)
 }
 function text(row: Row, key: string): string {
   if (typeof row[key] !== 'string') throw new Error(`Database thiếu trường ${key}.`)
@@ -66,6 +77,7 @@ function versioned<T>(row: Row, value: T): Versioned<T> {
 }
 function foodFrom(value: unknown): Versioned<Food> {
   const row = asRow(value)
+  const origin = readCatalogOrigin(row.catalog_origin)
   const food = {
     id: text(row, 'id'),
     name: text(row, 'name'),
@@ -74,10 +86,12 @@ function foodFrom(value: unknown): Versioned<Food> {
     servingLabel: text(row, 'serving_label'),
     nutrition: nutrition(row),
     description: text(row, 'description'),
+    servings: row.servings ?? [],
     icon: text(row, 'icon'),
     source: text(row, 'source_kind'),
     archived: row.archived,
     photoPath: row.photo_path == null ? null : text(row, 'photo_path'),
+    ...(origin ? { catalogOrigin: origin } : {}),
   }
   if (!validFood(food)) throw new Error('Món từ database không hợp lệ.')
   return versioned(row, food)
@@ -86,6 +100,9 @@ function entryFrom(value: unknown): Versioned<DiaryEntry> {
   const row = asRow(value)
   const entry = {
     id: text(row, 'id'),
+    ...(row.food_id === undefined
+      ? {}
+      : { foodId: row.food_id === null ? null : text(row, 'food_id') }),
     date: text(row, 'diary_date'),
     quantity: num(row, 'quantity'),
     snapshot: row.snapshot,
@@ -186,6 +203,66 @@ export async function openRepository(client: SupabaseClient) {
 
   return {
     userId,
+    async hasPrivateCatalog() {
+      const result = await client.rpc('has_private_nutrition_catalog')
+      return !result.error && result.data === true
+    },
+    async searchCatalog(
+      query: string,
+      scope: CatalogScope,
+      offset: number,
+      signal?: AbortSignal,
+    ): Promise<CatalogSearchPage> {
+      const request = client.rpc('search_nutrition_catalog_page', {
+        p_query: query.slice(0, 100),
+        p_private: scope === 'private',
+        p_offset: offset,
+      })
+      const { data, error } = await (signal ? request.abortSignal(signal) : request)
+      if (
+        error ||
+        !Array.isArray(data?.items) ||
+        !Number.isSafeInteger(data.total) ||
+        data.total < data.items.length ||
+        typeof data.approximate !== 'boolean'
+      )
+        throw new Error('Chưa tải được kết quả tra cứu. Hãy thử lại.')
+      return {
+        foods: data.items.map((row: unknown) => catalogFoodFromRow(asRow(row))),
+        total: data.total,
+        approximate: data.approximate,
+      }
+    },
+    async getCatalogFood(id: string) {
+      checkId(id)
+      const result = await client.from('nutrition_catalog').select('*').eq('id', id).maybeSingle()
+      if (result.error) throw new Error('Chưa tải được số liệu mới. Hãy thử lại.')
+      return result.data ? catalogFoodFromRow(asRow(result.data)) : null
+    },
+    async saveCatalog(request: CatalogWrite) {
+      checkId(request.id)
+      checkId(request.selection.id)
+      checkVersion(request.selection.version)
+      const payload = {
+        p_id: request.id,
+        p_catalog_id: request.selection.id,
+        p_version: request.selection.version,
+      }
+      const result = await (request.destination === 'library'
+        ? client.rpc('clone_catalog_food', payload)
+        : client.rpc('add_catalog_diary_entry', {
+            ...payload,
+            p_date: request.date,
+            p_quantity: request.quantity,
+            p_unit: request.unit,
+          }))
+      if (result.error?.code === 'P0002') throw new CatalogChangedError()
+      if (result.error?.code === '40001') throw new ConflictError()
+      if (result.error) throw new Error('Chưa xác nhận lưu món tra cứu. Hãy thử lại cùng nội dung.')
+      return request.destination === 'library'
+        ? { food: foodFrom(rpcRow(result.data)) }
+        : { entry: entryFrom(rpcRow(result.data)) }
+    },
     async load() {
       const [foods, entries, targets] = await Promise.all([
         rows('foods'),
@@ -218,11 +295,23 @@ export async function openRepository(client: SupabaseClient) {
         source_kind: food.source,
         archived: food.archived,
         photo_path: food.photoPath ?? null,
+        // Omit absent servings for old consumers, so legacy edits cannot erase them.
+        ...(food.servings === undefined ? {} : { servings: food.servings }),
       }
       const row =
         expectedVersion === undefined
           ? await insert('foods', { id: food.id, ...payload }, (existing) =>
-              Object.entries(payload).every(([key, value]) => existing[key] === value),
+              Object.entries(payload).every(([key, value]) =>
+                key === 'servings'
+                  ? JSON.stringify(
+                      (existing[key] as Food['servings'])?.map(({ id, label, quantity }) => ({
+                        id,
+                        label,
+                        quantity,
+                      })),
+                    ) === JSON.stringify(value)
+                  : existing[key] === value,
+              ),
             )
           : await update('foods', food.id, expectedVersion, payload)
       return foodFrom(row)
@@ -249,6 +338,25 @@ export async function openRepository(client: SupabaseClient) {
       return entryFrom(
         await update('diary_entries', id, expectedVersion, { quantity, diary_date: date }),
       )
+    },
+    async addDirectEntry(entry: DiaryEntry) {
+      checkId(entry.id)
+      const food = entry.snapshot
+      const result = await client.rpc('add_direct_diary_entry', {
+        p_id: entry.id,
+        p_date: entry.date,
+        p_quantity: entry.quantity,
+        p_unit: food.basisUnit,
+        p_name: food.name,
+        p_basis_quantity: food.basisQuantity,
+        p_basis_unit: food.basisUnit,
+        p_serving_label: food.servingLabel,
+        p_nutrition: food.nutrition,
+      })
+      if (result.error?.code === '40001') throw new ConflictError()
+      if (result.error)
+        throw new Error('Chưa xác nhận lưu món. Giữ nội dung và thử lại cùng bản nháp.')
+      return entryFrom(rpcRow(result.data))
     },
     async addEntries(items: Array<LibraryEntryInput & { foodVersion: number }>) {
       if (

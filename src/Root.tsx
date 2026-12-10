@@ -10,6 +10,8 @@ import { initializeNativeAuth } from './platform/native.ts'
 import { initializeDesktopAuth } from './platform/desktop.ts'
 import { createLabelScanner } from './data/supabase/nutrition-label.ts'
 import { NATIVE_AUTH_EVENT, type NativeAuthResult } from './domain/native-auth.ts'
+import { updatesSupported } from './platform/updates.ts'
+import UpdatePanel from './components/UpdatePanel.tsx'
 const App = lazy(() => import('./App.tsx'))
 
 type Store = ReturnType<typeof createOnlineStore>
@@ -115,6 +117,10 @@ function SignedIn({ client }: { client: SupabaseClient }) {
               logout,
               photos: view.photos,
               addEntries: view.store.addEntries,
+              hasPrivateCatalog: view.store.hasPrivateCatalog,
+              searchCatalog: view.store.searchCatalog,
+              getCatalogFood: view.store.getCatalogFood,
+              saveCatalog: view.store.saveCatalog,
               analyzeFoodDraft: createFoodDraftApi(client),
               scanLabel: createLabelScanner(client),
             }}
@@ -138,15 +144,12 @@ function SignedIn({ client }: { client: SupabaseClient }) {
       ) : view.phase === 'google-account' ? (
         <>
           <ShieldCheck className="auth-symbol" size={32} />
-          <h1>Cần tài khoản Google.</h1>
-          <p>
-            Mọi tài khoản Google đều có thể sử dụng app. Phiên hiện tại chưa được xác nhận có tài
-            khoản Google; hãy đăng xuất và đăng nhập lại bằng Google.
-          </p>
+          <h1>Cần đăng nhập Google</h1>
+          <p>Đăng xuất rồi đăng nhập bằng Google để mở nhật ký.</p>
         </>
       ) : (
         <>
-          <h1>Chưa mở được nhật ký.</h1>
+          <h1>Chưa mở được nhật ký</h1>
           <p role="alert">{view.message}</p>
         </>
       )}
@@ -210,8 +213,8 @@ function AuthGate({ client }: { client: SupabaseClient }) {
   if (uid) return <SignedIn key={uid} client={client} />
   return (
     <AuthShell>
-      <h1>Đăng nhập DietDiary</h1>
-      <p>Ghi nhật ký calories và macro bằng tài khoản Google.</p>
+      <h1>Nhật ký ăn uống</h1>
+      <p>Đăng nhập để xem nhật ký, thư viện món và mục tiêu trên các thiết bị.</p>
       {error && (
         <p className="notice" role="alert">
           {error}
@@ -225,10 +228,15 @@ function AuthGate({ client }: { client: SupabaseClient }) {
             ? 'Đang mở Google…'
             : 'Đăng nhập bằng Google'}
       </button>
-      <p className="auth-caption">Mỗi tài khoản Google có thư viện và nhật ký riêng.</p>
       <a className="auth-demo" href="/?demo=1">
-        Xem bản demo trên trình duyệt
+        Mở bản demo
       </a>
+      {updatesSupported() && (
+        <details className="auth-updates">
+          <summary>Cập nhật ứng dụng</summary>
+          <UpdatePanel autoCheck={false} showHeading={false} />
+        </details>
+      )}
     </AuthShell>
   )
 }

@@ -3,7 +3,6 @@ import { Camera, ImagePlus, ScanLine, X } from 'lucide-react'
 import { newId } from '../domain/id.ts'
 import type { Food } from '../domain/model.ts'
 import {
-  LABEL_SOURCE,
   labelKcal,
   type LabelDraft,
   type ScanLabel,
@@ -94,8 +93,7 @@ export default function LabelScanner({
   return (
     <div className="label-scanner">
       <p className="field-help">
-        Chụp rõ toàn bộ bảng dinh dưỡng và lượng cơ sở. Ảnh chỉ gửi tới OpenAI khi bạn bấm Đọc nhãn;
-        DietDiary không lưu ảnh nhãn.
+        Chụp rõ bảng dinh dưỡng và lượng cơ sở. Ảnh chỉ gửi tới OpenAI khi bạn bấm Đọc nhãn.
       </p>
       {!scan && <p className="notice">Đăng nhập để đọc nhãn bằng Luna. Bản demo không gọi API.</p>}
       <div
@@ -147,6 +145,7 @@ export default function LabelScanner({
           accept="image/*"
           capture="environment"
           aria-label="Chụp ảnh nhãn"
+          tabIndex={-1}
           disabled={!!busy}
           onChange={(event) => {
             void choose(event.target.files?.[0])
@@ -159,6 +158,7 @@ export default function LabelScanner({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           aria-label="Chọn ảnh nhãn"
+          tabIndex={-1}
           disabled={!!busy}
           onChange={(event) => {
             void choose(event.target.files?.[0])
@@ -177,8 +177,7 @@ export default function LabelScanner({
         )}
       </div>
       <p className="field-help">
-        20 lượt/ngày · 600 lượt/tháng cho toàn app, đặt lại lúc 00:00 giờ Việt Nam. Lượt đã gửi vẫn
-        tính khi có lỗi.
+        Hạn mức toàn app 20 lượt/ngày và 600 lượt/tháng. Lượt lỗi vẫn tính vào hạn mức.
       </p>
       <div className="label-actions">
         <button
@@ -218,8 +217,7 @@ export default function LabelScanner({
             </div>
           )}
           <p className="field-help">
-            Kiểm tra đúng cột và lượng cơ sở. Trường chưa đọc được được để trống; bổ sung trước khi
-            lưu.
+            Đối chiếu cột số liệu và lượng cơ sở trên nhãn. Điền các ô còn trống trước khi lưu.
           </p>
           {draft.kcal === null && draft.energyKj !== null && (
             <p className="field-help">
@@ -240,7 +238,7 @@ export default function LabelScanner({
                   carbs: draft.carbsG,
                   fat: draft.fatG,
                 },
-                description: `${LABEL_SOURCE}. Trích xuất bằng AI từ ảnh nhãn do người dùng cung cấp; số liệu được xem và xác nhận trước khi lưu.${draft.kcal === null && draft.energyKj !== null ? ` Nhãn ghi ${draft.energyKj} kJ, đổi sang kcal bằng kJ ÷ 4,184.` : ''}`,
+                description: '',
               }}
               onSave={onSave}
               onCancel={onCancel}

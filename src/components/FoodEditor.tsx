@@ -7,6 +7,8 @@ import { derivedKcal, validNutrition } from '../domain/nutrition.ts'
 import { number } from '../domain/format.ts'
 import PhotoPicker, { type PhotoChange } from './PhotoPicker.tsx'
 import { LABEL_SOURCE } from '../../supabase/functions/_shared/nutrition-label.ts'
+import { cleanFoodDescription } from '../domain/food-description.ts'
+import { validServings } from '../domain/servings.ts'
 
 export type FoodPrefill = {
   name: string
@@ -31,6 +33,8 @@ export default function FoodEditor({
   prefill?: FoodPrefill
 }) {
   const labelMode = !!prefill || !!initial?.description.startsWith(LABEL_SOURCE)
+  // Existing source kcal must remain explicit after removing the old OCR marker.
+  const requireKcal = labelMode || !!initial
   const [draftId] = useState(() => initial?.id || newId())
   const [name, setName] = useState(prefill?.name ?? initial?.name ?? '')
   const [unit, setUnit] = useState<Unit | ''>(
@@ -44,7 +48,9 @@ export default function FoodEditor({
       : String(initial?.basisQuantity ?? 100),
   )
   const [serving, setServing] = useState(prefill?.servingLabel ?? initial?.servingLabel ?? 'phần')
-  const [description, setDescription] = useState(prefill?.description ?? initial?.description ?? '')
+  const [description, setDescription] = useState(
+    cleanFoodDescription(prefill?.description ?? initial?.description ?? ''),
+  )
   const inputValue = (key: keyof Nutrition) =>
     prefill
       ? prefill.nutrition[key] === null
@@ -60,6 +66,9 @@ export default function FoodEditor({
     fat: inputValue('fat'),
   })
   const [error, setError] = useState('')
+  const [portions, setPortions] = useState(() =>
+    (initial?.servings ?? []).map((item) => ({ ...item, quantity: String(item.quantity) })),
+  )
   const [photo, setPhoto] = useState<PhotoChange>()
   const [photoBusy, setPhotoBusy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -82,10 +91,19 @@ export default function FoodEditor({
       carbs: Number(values.carbs),
       fat: Number(values.fat),
     }
+    const servings = portions.map((item) => ({
+      ...item,
+      label: item.label.trim(),
+      quantity: Number(item.quantity),
+    }))
+    if (!validServings(servings)) {
+      setError('Mỗi khẩu phần cần tên và lượng lớn hơn 0 (tối đa 100.000).')
+      return
+    }
     if (
       !name.trim() ||
       !unit ||
-      (labelMode && values.kcal.trim() === '') ||
+      (requireKcal && values.kcal.trim() === '') ||
       !ready ||
       !validNutrition(nutrition) ||
       !Number.isFinite(Number(basis)) ||
@@ -106,10 +124,12 @@ export default function FoodEditor({
           basisUnit: unit,
           servingLabel: unit === 'serving' ? serving.trim() : '',
           nutrition,
-          description: description.trim(),
+          description: cleanFoodDescription(description),
+          servings,
           icon: initial?.icon ?? (unit === 'ml' ? 'milk' : 'leaf'),
           source: confirmEstimate ? 'estimate-demo' : 'manual',
           archived: initial?.archived ?? false,
+          ...(initial?.catalogOrigin ? { catalogOrigin: initial.catalogOrigin } : {}),
           photoPath: initial?.photoPath,
           photoDataUrl: initial?.photoDataUrl,
         },
@@ -124,11 +144,11 @@ export default function FoodEditor({
   return (
     <form className="editor-form" onSubmit={submit}>
       <fieldset className="editor-fields" disabled={submitting}>
-        <PhotoPicker food={initial} change={photo} onChange={setPhoto} onBusy={setPhotoBusy} />
         <label className="field">
           <span>Tên món</span>
           <input
             required
+            data-initial-focus
             maxLength={100}
             placeholder="Ví dụ: Ức gà áp chảo"
             value={name}
@@ -136,8 +156,7 @@ export default function FoodEditor({
           />
         </label>
         <div className="form-section-title">
-          <span>01</span>
-          <h3>Cơ sở dinh dưỡng</h3>
+          <h3>Lượng cơ sở</h3>
         </div>
         <p className="field-help">Các số liệu bên dưới tương ứng với lượng này.</p>
         <div className="field-grid">
@@ -160,6 +179,10 @@ export default function FoodEditor({
               value={unit}
               onChange={(e) => {
                 const next = e.target.value as Unit
+                if (next !== unit && portions.length) {
+                  setError('Xóa các khẩu phần trước khi đổi đơn vị cơ sở; không tự quy đổi g/ml.')
+                  return
+                }
                 setUnit(next)
                 if (!prefill) setBasis(next === 'serving' ? '1' : '100')
               }}
@@ -184,8 +207,7 @@ export default function FoodEditor({
           </label>
         )}
         <div className="form-section-title">
-          <span>02</span>
-          <h3>Calories & macro</h3>
+          <h3>Năng lượng và macro</h3>
         </div>
         <div className="field-grid nutrient-fields">
           {(['protein', 'carbs', 'fat', 'kcal'] as const).map((key) => (
@@ -196,12 +218,12 @@ export default function FoodEditor({
                     protein: 'Protein (g)',
                     carbs: 'Carbs (g)',
                     fat: 'Fat (g)',
-                    kcal: labelMode ? 'Calories (kcal)' : 'Calories (kcal, tùy chọn)',
+                    kcal: requireKcal ? 'Calories (kcal)' : 'Calories (kcal, tùy chọn)',
                   }[key]
                 }
               </span>
               <input
-                required={key !== 'kcal' || labelMode}
+                required={key !== 'kcal' || requireKcal}
                 type="number"
                 min="0"
                 max="100000"
@@ -220,9 +242,11 @@ export default function FoodEditor({
           <p>
             {labelMode
               ? 'Giữ kcal trên nhãn; không tự thay bằng số tính từ macro.'
-              : ready
-                ? `Kcal tính từ macro: ${number(calculated, 0)}.`
-                : 'Nếu để trống calories, app tính từ protein, carbs và fat.'}{' '}
+              : initial
+                ? 'Giữ kcal đã lưu; nhập số cụ thể nếu muốn thay đổi.'
+                : ready
+                  ? `Kcal tính từ macro: ${number(calculated, 0)}.`
+                  : 'Nếu để trống calories, app tính từ protein, carbs và fat.'}{' '}
             {ready &&
             values.kcal.trim() !== '' &&
             Math.round(Number(values.kcal) - calculated) !== 0
@@ -230,18 +254,96 @@ export default function FoodEditor({
               : ''}
           </p>
         </div>
+        <section className="servings-editor" aria-label="Khẩu phần cá nhân">
+          <h3>Khẩu phần cá nhân</h3>
+          <p className="field-help">
+            Lưu lượng thường dùng, ví dụ Gói vừa · 68 g. Khi ghi món, app tính macro theo lượng bạn
+            chọn.
+          </p>
+          {portions.map((portion, index) => (
+            <div className="serving-row" key={portion.id}>
+              <label className="field">
+                <span>Tên khẩu phần</span>
+                <input
+                  required
+                  maxLength={60}
+                  placeholder="Gói vừa"
+                  value={portion.label}
+                  onChange={(e) =>
+                    setPortions(
+                      portions.map((item, i) =>
+                        i === index ? { ...item, label: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>
+                  Lượng ({unit === 'serving' ? serving || 'phần cơ sở' : unit || 'chọn đơn vị'})
+                </span>
+                <input
+                  required
+                  type="number"
+                  min="0.001"
+                  max="100000"
+                  step="any"
+                  placeholder="68"
+                  value={portion.quantity}
+                  onChange={(e) =>
+                    setPortions(
+                      portions.map((item, i) =>
+                        i === index ? { ...item, quantity: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="text-button"
+                aria-label={`Xóa khẩu phần ${portion.label || index + 1}`}
+                onClick={() => setPortions(portions.filter((_, i) => i !== index))}
+              >
+                Xóa
+              </button>
+              {ready &&
+                (!requireKcal || values.kcal.trim()) &&
+                Number(basis) > 0 &&
+                Number(portion.quantity) > 0 && (
+                  <small className="serving-preview">
+                    {(['kcal', 'protein', 'carbs', 'fat'] as const)
+                      .map(
+                        (key) =>
+                          `${number(((key === 'kcal' && !values.kcal.trim() ? calculated : Number(values[key])) * Number(portion.quantity)) / Number(basis), 1)} ${key === 'kcal' ? 'kcal' : { protein: 'g P', carbs: 'g C', fat: 'g F' }[key]}`,
+                      )
+                      .join(' · ')}
+                  </small>
+                )}
+            </div>
+          ))}
+          <button
+            type="button"
+            className="button secondary"
+            disabled={!unit || portions.length >= 50}
+            onClick={() => setPortions([...portions, { id: newId(), label: '', quantity: '' }])}
+          >
+            Thêm khẩu phần
+          </button>
+        </section>
         <label className="field">
           <span>
-            Mô tả / nguồn số liệu <small>tùy chọn</small>
+            Ghi chú <small>tùy chọn</small>
           </span>
           <textarea
             rows={3}
             maxLength={600}
-            placeholder="Sống hay chín? Nhãn sản phẩm hoặc cách chế biến…"
+            placeholder="Ví dụ: Cân khi còn sống"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
         </label>
+        <PhotoPicker food={initial} change={photo} onChange={setPhoto} onBusy={setPhotoBusy} />
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -252,7 +354,13 @@ export default function FoodEditor({
             Hủy
           </button>
           <button className="button primary" type="submit" disabled={photoBusy || submitting}>
-            {confirmEstimate ? 'Đã ổn, lưu món' : initial ? 'Lưu thay đổi' : 'Lưu vào thư viện'}
+            {submitting
+              ? 'Đang lưu…'
+              : confirmEstimate
+                ? 'Lưu món mẫu'
+                : initial
+                  ? 'Lưu thay đổi'
+                  : 'Lưu vào thư viện'}
             <ArrowRight size={17} />
           </button>
         </div>

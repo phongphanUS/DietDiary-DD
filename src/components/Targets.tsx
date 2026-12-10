@@ -129,11 +129,19 @@ export default function Targets({
       <div className="target-layout focused-layout">
         <section className="panel target-form">
           <div className="tabs" role="group" aria-label="Cách thiết lập mục tiêu">
-            <button className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>
+            <button
+              className={mode === 'manual' ? 'active' : ''}
+              aria-pressed={mode === 'manual'}
+              onClick={() => setMode('manual')}
+            >
               <SlidersHorizontal size={16} />
               Nhập mục tiêu
             </button>
-            <button className={mode === 'guided' ? 'active' : ''} onClick={() => setMode('guided')}>
+            <button
+              className={mode === 'guided' ? 'active' : ''}
+              aria-pressed={mode === 'guided'}
+              onClick={() => setMode('guided')}
+            >
               <Calculator size={16} />
               Tính TDEE
             </button>
@@ -141,7 +149,6 @@ export default function Targets({
           {mode === 'manual' ? (
             <form className="editor-form" onSubmit={submit}>
               <h2>Macro hằng ngày</h2>
-              <p className="field-help">Calories từ macro: 4 × protein + 4 × carbs + 9 × fat.</p>
               <div className="field-grid three nutrient-fields">
                 {(['protein', 'carbs', 'fat'] as const).map((key) => (
                   <label className={`field ${key}`} key={key}>
@@ -205,8 +212,8 @@ export default function Targets({
                     <Info size={18} />
                     <p>
                       Kcal từ macro là {number(calculated, 0)}. Chênh lệch{' '}
-                      {number(calories - calculated, 0)} kcal; app giữ mục tiêu bạn nhập và không tự
-                      đổi macro.
+                      {number(calories - calculated, 0)} kcal. Giá trị bạn nhập sẽ được dùng làm mục
+                      tiêu.
                     </p>
                   </div>
                 )}
@@ -216,13 +223,10 @@ export default function Targets({
                   required
                   type="date"
                   value={date}
-                  onInput={(e) => setDate(e.currentTarget.value)}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </label>
-              <p className="field-help">
-                Ngày trước giữ mục tiêu cũ, trừ khi bạn chọn ngày áp dụng lùi lại.
-              </p>
+              <p className="field-help">Mục tiêu này áp dụng từ ngày đã chọn.</p>
               {error && (
                 <p className="form-error" role="alert">
                   {error}

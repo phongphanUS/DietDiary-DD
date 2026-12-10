@@ -44,8 +44,16 @@ await writeFile(
   notices.join('\n\n--------------------\n\n'),
 )
 // Runtime allowlist: never copy .env, debug files, SDK caches or node_modules.
-for (const name of ['main.cjs', 'preload.cjs', 'security.cjs', 'icon.ico'])
+for (const name of [
+  'main.cjs',
+  'preload.cjs',
+  'security.cjs',
+  'updater.cjs',
+  'update-policy.cjs',
+  'icon.ico',
+])
   await cp(path.join(root, 'desktop', name), path.join(stage, 'desktop', name))
+await cp(path.join(root, 'updates/config.json'), path.join(stage, 'desktop/update-config.json'))
 await writeFile(
   path.join(stage, 'desktop/runtime-config.json'),
   JSON.stringify({ supabaseOrigin: url.origin }),

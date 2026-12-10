@@ -22,7 +22,7 @@ const files = (await readdir(new URL('../tests/', import.meta.url)))
   .filter((name) => name.endsWith('.test.ts'))
   .sort()
   .map((name) => 'tests/' + name)
-const core = await run(['--experimental-strip-types', '--test', ...files])
+const core = await run(['--experimental-strip-types', '--test', '--test-reporter=tap', ...files])
 // Always run the audit even if the ordinary suite fails.
 const auditStartedAt = Date.now()
 const audit = await run(['--experimental-strip-types', 'tests/ai-edge-cases.audit.ts'])

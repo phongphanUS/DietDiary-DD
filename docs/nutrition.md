@@ -42,6 +42,8 @@ tests/tdee.test.ts và tests/macros.test.ts kiểm tra công thức, số lẻ, 
 
 ## 3. Ước tính món
 
+- Yêu cầu 2026-11-12: mỗi món có nhiều khẩu phần cá nhân do người dùng đặt tên/lượng, dùng cho cả nhãn và nhập tay. Ví dụ cơ sở 100 g, gói 30/68/150 g → nhân dinh dưỡng nguồn với 0,3/0,68/1,5; 2 gói 68 g → 136 g, nhân 1,36. Không lưu một bản macro đã làm tròn riêng cho từng cỡ. Sửa/xóa khẩu phần không sửa lịch sử. Food.servings JSONB và UI đã triển khai, hosted schema đã áp dụng; đã có bản cài mới, còn cần kiểm chứng thiết bị.
+
 - Dữ liệu nhập tay/nhãn món: giữ kcal và macro nguồn; ghi cơ sở trên 100 g/100 ml/khẩu phần.
 - Phân biệt khối lượng cả vỏ/xương với phần ăn được. Nếu dùng hệ số hao hụt, hiện rõ là hệ số tham khảo và cho sửa; không coi 50 g trứng cả vỏ là 50 g phần trứng ăn được.
 - Dữ liệu tra cứu: lưu nguồn, mã thực phẩm nếu có, thời điểm lấy và sự tương ứng sống/chín/cách nấu.
@@ -56,7 +58,7 @@ tests/tdee.test.ts và tests/macros.test.ts kiểm tra công thức, số lẻ, 
 
 Ngoại lệ đã chốt 2026-10-27: OCR nhãn dùng GPT-5.6 Luna trả phí theo yêu cầu riêng, 20 lượt/ngày và600/tháng toàn app; không thay chính sách miễn phí của nhập câu Gemini. Giữ kcal in trên nhãn; chỉ kJ thì đổi bằng kJ/4.184, thiếu kcal/kJ giữ trống, không suy ra bằng4/4/9. Xem [triển khai nhãn](nutrition-label-implementation.md).
 
-- USDA FoodData Central có API tìm món/chi tiết dinh dưỡng; cần API key và có rate limit. Dùng làm ứng viên cho nguyên liệu, không cam kết bao phủ món Việt.
+- Kho Tra cứu dùng tệp tải xuống USDA FoodData Central. Lô ngày 2026-12-07 ưu tiên nguyên liệu thịt, thủy sản và tinh bột, có thêm một số mẫu món Việt từ FNDDS. Xem [nguồn và bộ lọc xuất bản](nutrition-catalog.md).
 - Gemini Developer API có free tier cho một số model và hạn mức. Khả năng tài khoản/khu vực, model, quota và công cụ search cần kiểm tra lúc triển khai, không khóa model theo trí nhớ.
 - Tra dữ liệu có nguồn và AI ước tính là hai khả năng khác nhau. Provider không có web search thì không được hiện “đã tìm trên mạng”.
 - Thiết kế hội thoại và validation dùng được với provider thay thế; chỉ chọn provider sau khi thử vài món thường ăn, tình huống thiếu thông tin và vòng sửa nhiều lần.

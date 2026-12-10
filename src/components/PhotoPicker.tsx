@@ -134,8 +134,7 @@ export default function PhotoPicker({
           Ảnh đại diện <small>(tùy chọn)</small>
         </strong>
         <p id={`${id}-help`} className="field-help">
-          Kéo ảnh vào đây hoặc copy ảnh rồi dán bằng Ctrl+V (⌘V trên Mac) trong form. JPG, PNG hoặc
-          WebP, tối đa 15 MB.
+          JPG, PNG hoặc WebP · tối đa 15 MB. Kéo hoặc dán ảnh vào biểu mẫu.
         </p>
         <input
           ref={input}

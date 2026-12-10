@@ -6,6 +6,7 @@ module.exports = {
     'dist/**/*',
     'desktop/*.cjs',
     'desktop/runtime-config.json',
+    'desktop/update-config.json',
     'desktop/icon.ico',
     'package.json',
     'THIRD_PARTY_NOTICES.txt',
